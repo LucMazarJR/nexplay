@@ -13,7 +13,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Nexplay',
-      theme: darkTheme,
+      theme: AppTheme.appTheme,
+      themeMode: ThemeMode.dark,
       debugShowCheckedModeBanner: false,
       home: GameLibrary(),
     );
