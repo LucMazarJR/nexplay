@@ -4,3 +4,84 @@ e como foi pensado para funcionar o fluxo de desenvolvimento
 
 ## Estrutura do Projeto
 
+O código fica em `lib/`, dividido em `core` (o que é usado pelo app inteiro) e `features`
+(uma pasta por funcionalidade). Cada feature separa modelos, dados, estado, páginas e widgets.
+
+```
+lib/
+├── main.dart                     # Abre o armazenamento, carrega a biblioteca e sobe o app
+├── core/
+│   ├── app_colors.dart           # Paleta de cores do design
+│   ├── themes.dart               # ThemeData do app e estilos de texto (AppText)
+│   ├── formatters.dart           # Datas em português ("12 set.", "há 3 semanas")
+│   └── widgets/
+│       ├── common.dart           # Peças pequenas: SectionLabel, TagPill, RoundIconButton...
+│       └── cover_art.dart        # Capa do jogo (imagem ou capa gerada com as iniciais)
+└── features/
+    ├── home/home_shell.dart      # Barra de navegação com as 3 abas
+    ├── library/                  # Biblioteca: o centro do app
+    │   ├── models/               # Game, GameStatus, SwipeSignal e opções dos formulários
+    │   ├── data/game_store.dart  # Onde os jogos são salvos (SharedPreferences)
+    │   ├── state/                # LibraryController + LibraryScope
+    │   ├── pages/                # Grade da biblioteca e detalhe do jogo
+    │   └── widgets/              # Card da grade e seletor de status
+    ├── catalog/                  # Integração com a API do RAWG
+    │   ├── data/                 # RawgClient (HTTP) e traduções de gêneros/tags/plataformas
+    │   ├── models/               # CatalogGame (jogo vindo da busca online)
+    │   └── widgets/              # Folha com detalhes de um jogo do RAWG
+    ├── add_game/                 # Adicionar jogo (busca online e formulário manual)
+    ├── discover/                 # Cards com swipe
+    └── search/                   # Busca em linguagem natural
+```
+
+## Como os dados fluem
+
+1. `main.dart` cria um `LibraryController` com um `PrefsGameStore` e chama `load()`.
+2. O controller é colocado na árvore com `LibraryScope` (um `InheritedNotifier`).
+3. As telas leem com `LibraryScope.of(context)`. Isso inscreve a tela: quando o controller
+   chama `notifyListeners()`, ela é redesenhada sozinha.
+4. Dentro de callbacks (um botão, por exemplo) use `LibraryScope.read(context)`, que só lê
+   sem inscrever.
+5. Toda alteração (`add`, `update`, `setStatus`, `setRating`...) avisa as telas e salva no
+   `GameStore`.
+
+O `RawgClient` é entregue do mesmo jeito, pelo `CatalogScope`. Ele não muda durante o uso, então
+é um `InheritedWidget` simples.
+
+Não foi usado nenhum pacote de gerenciamento de estado (Provider, Riverpod, Bloc...): tudo é
+feito com `ChangeNotifier` e `InheritedNotifier`, que já vêm no Flutter.
+
+## Armazenamento
+
+A biblioteca é guardada como JSON no `SharedPreferences` (`PrefsGameStore`). O `GameStore` é uma
+interface, então dá para trocar por um banco (sqflite, drift, Isar...) sem mexer nas telas. Nos
+testes é usado o `MemoryGameStore`, que guarda tudo em memória.
+
+Capas escolhidas da galeria são copiadas para a pasta de documentos do app (`covers/`) e o
+caminho fica salvo no jogo (`coverPath`). Capas do RAWG ficam como URL (`coverUrl`).
+
+## RAWG
+
+- A chave vem de `--dart-define=RAWG_API_KEY=...` (veja o README). Sem ela,
+  `RawgClient.isConfigured` é `false` e as telas mostram a alternativa manual.
+- O RAWG devolve tudo em inglês. `RawgMappings` traduz gêneros, tags e plataformas para os
+  nomes usados no app. Tags sem tradução são descartadas.
+- Erros de rede viram `RawgException` com mensagem em português, pronta para mostrar na tela.
+
+## Busca em linguagem natural
+
+`search/query_parser.dart` lê a frase com regras simples (palavras-chave e expressões
+regulares, sem acento e sem diferenciar maiúsculas) e devolve uma lista de `Criterion`
+(plataforma, gênero, tag, duração, status). Esses filtros são usados para procurar na biblioteca
+(`searchLibrary`) e convertidos em parâmetros da API do RAWG (`toRawgFilters`).
+
+É uma primeira versão: para entender frases mais livres, dá para trocar o parser por um modelo
+de linguagem mantendo o mesmo formato de saída (`List<Criterion>`).
+
+## Testes
+
+- `test/unit_test.dart`: modelo, iniciais da capa, datas, parser da busca e `RawgClient`
+  (com `MockClient`, sem internet).
+- `test/widget_test.dart`: fluxos das telas (adicionar, filtrar, finalizar e dar nota,
+  remover, Descobrir, Buscar e adicionar pela busca online com o RAWG simulado).
+- `test/helpers.dart`: monta o app em tamanho de celular com uma biblioteca em memória.
