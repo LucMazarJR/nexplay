@@ -1,0 +1,52 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/library/data/game_store.dart';
+import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:nexplay/main.dart';
+
+Game testGame(
+  String name, {
+  GameStatus status = GameStatus.novo,
+  String? genre,
+  String? platform,
+  List<String> tags = const [],
+  int? rating,
+  int? playtimeHours,
+  DateTime? addedAt,
+}) {
+  return Game(
+    id: name.toLowerCase().replaceAll(' ', '-'),
+    name: name,
+    status: status,
+    addedAt: addedAt ?? DateTime(2026, 9, 12),
+    genre: genre,
+    platform: platform,
+    tags: tags,
+    rating: rating,
+    playtimeHours: playtimeHours,
+  );
+}
+
+/// Monta o app com uma biblioteca em memória, em tamanho de celular.
+Future<LibraryController> pumpApp(
+  WidgetTester tester, {
+  List<Game> games = const [],
+  RawgClient? catalog,
+}) async {
+  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  final library = LibraryController(MemoryGameStore(games));
+  await library.load();
+  await tester.pumpWidget(
+    MyApp(
+      library: library,
+      catalog: catalog ?? RawgClient(apiKey: ''),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return library;
+}

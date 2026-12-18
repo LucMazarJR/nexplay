@@ -1,30 +1,307 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/library/models/game.dart';
 
-import 'package:nexplay/main.dart';
+import 'helpers.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('biblioteca vazia mostra o convite para adicionar', (
+    tester,
+  ) async {
+    await pumpApp(tester);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Biblioteca'), findsWidgets);
+    expect(find.text('0 jogos na sua coleção'), findsOneWidget);
+    expect(find.text('Sua biblioteca está vazia'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('adiciona um jogo pelo formulário manual', (tester) async {
+    final library = await pumpApp(tester);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Sem chave do RAWG, o botão abre direto o formulário manual.
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adicionar jogo'), findsOneWidget);
+
+    // Salvar sem nome mostra o erro.
+    await tester.tap(find.text('Salvar jogo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digite o nome do jogo.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'Celeste');
+    await tester.tap(find.text('Jogando'));
+    await tester.tap(find.text('Difícil'));
+    await tester.tap(find.text('Salvar jogo'));
+    await tester.pumpAndSettle();
+
+    expect(library.games, hasLength(1));
+    final game = library.games.single;
+    expect(game.name, 'Celeste');
+    expect(game.status, GameStatus.jogando);
+    expect(game.tags, ['Difícil']);
+    expect(find.text('1 jogo na sua coleção'), findsOneWidget);
+    expect(find.text('Celeste'), findsOneWidget);
+  });
+
+  testWidgets('não deixa adicionar o mesmo jogo duas vezes', (tester) async {
+    final library = await pumpApp(tester, games: [testGame('Hades')]);
+
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'hades');
+    await tester.tap(find.text('Salvar jogo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Esse jogo já está na sua biblioteca.'), findsOneWidget);
+    expect(library.games, hasLength(1));
+  });
+
+  testWidgets('filtra por status e busca pelo nome', (tester) async {
+    await pumpApp(
+      tester,
+      games: [
+        testGame('Hollow Knight', status: GameStatus.jogando),
+        testGame('Celeste', status: GameStatus.finalizado, rating: 4),
+        testGame('Outer Wilds'),
+      ],
+    );
+
+    expect(find.text('3 jogos na sua coleção'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Finalizado').first);
+    await tester.tap(find.text('Finalizado').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Celeste'), findsOneWidget);
+    expect(find.text('Hollow Knight'), findsNothing);
+    expect(find.text('4,0'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Todos'));
+    await tester.tap(find.text('Todos'));
+    await tester.enterText(find.byType(TextField).first, 'outer');
+    await tester.pumpAndSettle();
+    expect(find.text('Outer Wilds'), findsOneWidget);
+    expect(find.text('Celeste'), findsNothing);
+  });
+
+  testWidgets('detalhe: finalizar libera a nota', (tester) async {
+    final library = await pumpApp(
+      tester,
+      games: [testGame('Hollow Knight', status: GameStatus.jogando)],
+    );
+
+    await tester.tap(find.text('Hollow Knight'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A nota aparece quando você marcar como Finalizado.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Finalizado'));
+    await tester.pumpAndSettle();
+    expect(find.text('Toque para avaliar'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Nota 4 de 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 de 5'), findsOneWidget);
+
+    final game = library.byId('hollow-knight')!;
+    expect(game.status, GameStatus.finalizado);
+    expect(game.rating, 4);
+  });
+
+  testWidgets('detalhe: remove o jogo da biblioteca', (tester) async {
+    final library = await pumpApp(tester, games: [testGame('Balatro')]);
+
+    await tester.tap(find.text('Balatro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mais opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remover da biblioteca'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remover'));
+    await tester.pumpAndSettle();
+
+    expect(library.games, isEmpty);
+    expect(find.text('Sua biblioteca está vazia'), findsOneWidget);
+  });
+
+  testWidgets('descobrir: "Jogar agora" tira o jogo da fila', (tester) async {
+    final library = await pumpApp(
+      tester,
+      games: [
+        testGame('Outer Wilds', genre: 'Aventura'),
+        testGame('Elden Ring', genre: 'RPG', addedAt: DateTime(2026, 1, 1)),
+      ],
+    );
+
+    await tester.tap(find.text('Descobrir'));
+    await tester.pumpAndSettle();
+
+    // O mais antigo da fila aparece primeiro.
+    expect(find.text('Elden Ring'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Jogar agora'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bora jogar!'), findsOneWidget);
+    expect(library.byId('elden-ring')!.status, GameStatus.jogando);
+    expect(library.signals.single.liked, isTrue);
+
+    await tester.tap(find.text('Continuar descobrindo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Outer Wilds'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Pular'));
+    await tester.pumpAndSettle();
+    expect(library.signals.last.liked, isFalse);
+    expect(library.byId('outer-wilds')!.status, GameStatus.novo);
+  });
+
+  testWidgets('buscar: entende a frase e acha na biblioteca', (tester) async {
+    await pumpApp(
+      tester,
+      games: [
+        testGame(
+          'Stardew Valley',
+          status: GameStatus.jogando,
+          platform: 'Switch',
+          tags: ['Relaxante'],
+        ),
+        testGame('Elden Ring', platform: 'PlayStation', tags: ['Difícil']),
+      ],
+    );
+
+    await tester.tap(find.text('Buscar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'algo tranquilo no switch',
+    );
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ENTENDI ASSIM'), findsOneWidget);
+    expect(find.text('Stardew Valley'), findsOneWidget);
+    expect(find.text('Elden Ring'), findsNothing);
+  });
+
+  group('com o RAWG', () {
+    const jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
+
+    Map<String, dynamic> rawgGame(int id, String name, String genre) => {
+      'id': id,
+      'name': name,
+      'released': '2017-02-24',
+      'genres': [
+        {'slug': genre},
+      ],
+      'parent_platforms': [
+        {
+          'platform': {'slug': 'pc'},
+        },
+        {
+          'platform': {'slug': 'nintendo'},
+        },
+      ],
+      'platforms': [
+        {
+          'platform': {'slug': 'nintendo-switch'},
+        },
+      ],
+      'tags': [
+        {'slug': 'difficult'},
+      ],
+    };
+
+    RawgClient fakeRawg(List<Uri> calls) {
+      return RawgClient(
+        apiKey: 'teste',
+        httpClient: MockClient((request) async {
+          calls.add(request.url);
+          if (request.url.path == '/api/games/1') {
+            return http.Response(
+              jsonEncode({
+                'description_raw': 'Um reino de insetos em ruínas.',
+                'developers': [
+                  {'name': 'Team Cherry'},
+                ],
+              }),
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'results': [
+                rawgGame(1, 'Hollow Knight', 'platformer'),
+                rawgGame(2, 'Hollow Knight: Silksong', 'action'),
+              ],
+            }),
+            200,
+            headers: jsonHeaders,
+          );
+        }),
+      );
+    }
+
+    testWidgets('adiciona um jogo pela busca online', (tester) async {
+      final calls = <Uri>[];
+      final library = await pumpApp(tester, catalog: fakeRawg(calls));
+
+      await tester.tap(find.text('Adicionar'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'hollow');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(calls.single.queryParameters['search'], 'hollow');
+      expect(find.text('2 resultados'), findsOneWidget);
+
+      // Esconde o teclado para o painel do jogo selecionado aparecer.
+      tester.testTextInput.hide();
+      await tester.tap(find.text('Hollow Knight').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Vamos preencher automaticamente'), findsOneWidget);
+
+      await tester.tap(find.text('Switch').last);
+      await tester.tap(find.text('Jogando').last);
+      await tester.tap(find.text('Adicionar à biblioteca'));
+      await tester.pumpAndSettle();
+
+      final game = library.games.single;
+      expect(game.name, 'Hollow Knight');
+      expect(game.rawgId, 1);
+      expect(game.status, GameStatus.jogando);
+      expect(game.platform, 'Switch');
+      expect(game.genre, 'Plataforma');
+      expect(game.developer, 'Team Cherry');
+      expect(game.description, 'Um reino de insetos em ruínas.');
+      expect(find.text('1 jogo na sua coleção'), findsOneWidget);
+    });
+
+    testWidgets('descobrir: "Quero" adiciona um jogo novo', (tester) async {
+      final library = await pumpApp(tester, catalog: fakeRawg([]));
+
+      await tester.tap(find.text('Descobrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jogos novos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hollow Knight'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Quero'));
+      await tester.pumpAndSettle();
+      expect(find.text('Boa escolha!'), findsOneWidget);
+      await tester.tap(find.text('Continuar descobrindo'));
+      await tester.pumpAndSettle();
+
+      expect(library.games.single.name, 'Hollow Knight');
+      expect(library.games.single.status, GameStatus.novo);
+      // O próximo card já é o seguinte da lista.
+      expect(find.text('Hollow Knight: Silksong'), findsOneWidget);
+    });
   });
 }
