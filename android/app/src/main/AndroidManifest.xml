@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Busca online (RAWG) e capas dos jogos vêm da internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="nexplay"
+        android:label="Nexplay"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
