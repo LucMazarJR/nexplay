@@ -1,0 +1,205 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
+import 'package:nexplay/features/catalog/models/catalog_game.dart';
+
+class RawgException implements Exception {
+  const RawgException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Cliente da API pública do RAWG (https://rawg.io/apidocs).
+///
+/// A chave é passada na hora de rodar o app:
+/// `flutter run --dart-define=RAWG_API_KEY=sua_chave`
+class RawgClient {
+  RawgClient({required this.apiKey, http.Client? httpClient})
+    : _httpOverride = httpClient;
+
+  factory RawgClient.fromEnvironment() =>
+      RawgClient(apiKey: const String.fromEnvironment('RAWG_API_KEY'));
+
+  final String apiKey;
+  final http.Client? _httpOverride;
+
+  // Criado só quando a primeira requisição acontece.
+  late final http.Client _http = _httpOverride ?? http.Client();
+
+  static const _host = 'api.rawg.io';
+  static const _timeout = Duration(seconds: 15);
+
+  bool get isConfigured => apiKey.trim().isNotEmpty;
+
+  /// Busca jogos pelo nome.
+  Future<List<CatalogGame>> search(String query, {int pageSize = 12}) async {
+    final text = query.trim();
+    if (text.isEmpty) return [];
+    final json = await _get('/api/games', {
+      'search': text,
+      'search_precise': 'true',
+      'page_size': '$pageSize',
+    });
+    return _parseList(json);
+  }
+
+  /// Lista jogos com filtros (usado no Descobrir e na Busca).
+  Future<List<CatalogGame>> browse({
+    List<String> genreSlugs = const [],
+    List<String> tagSlugs = const [],
+    String? platformFamily,
+    String? search,
+    String ordering = '-added',
+    bool onlyWellRated = true,
+    int pageSize = 20,
+    int page = 1,
+  }) async {
+    final params = <String, String>{
+      'ordering': ordering,
+      'page_size': '$pageSize',
+      'page': '$page',
+      if (genreSlugs.isNotEmpty) 'genres': genreSlugs.join(','),
+      if (tagSlugs.isNotEmpty) 'tags': tagSlugs.join(','),
+      if (platformFamily != null &&
+          RawgMappings.platformIds[platformFamily] != null)
+        'parent_platforms': RawgMappings.platformIds[platformFamily]!,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (onlyWellRated) 'metacritic': '70,100',
+    };
+    final json = await _get('/api/games', params);
+    return _parseList(json);
+  }
+
+  /// Completa o jogo com descrição e desenvolvedora.
+  Future<CatalogGame> details(CatalogGame game) async {
+    final json = await _get('/api/games/${game.id}', const {});
+    final developers = (json['developers'] as List?) ?? const [];
+    final developer = developers.isEmpty
+        ? null
+        : (developers.first as Map)['name'] as String?;
+    final description = (json['description_raw'] as String?)?.trim();
+    return game.withDetails(
+      description: (description == null || description.isEmpty)
+          ? null
+          : description,
+      developer: developer,
+    );
+  }
+
+  void dispose() => _httpOverride?.close();
+
+  Future<Map<String, dynamic>> _get(
+    String path,
+    Map<String, String> params,
+  ) async {
+    if (!isConfigured) {
+      throw const RawgException(
+        'Busca online desativada: falta a chave da API do RAWG.',
+      );
+    }
+    final uri = Uri.https(_host, path, {...params, 'key': apiKey});
+    try {
+      final response = await _http.get(uri).timeout(_timeout);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw const RawgException(
+          'A chave da API do RAWG foi recusada. Confira se ela está certa.',
+        );
+      }
+      if (response.statusCode == 404) {
+        throw const RawgException('Jogo não encontrado no RAWG.');
+      }
+      if (response.statusCode != 200) {
+        throw RawgException(
+          'O RAWG respondeu com erro (${response.statusCode}). Tente de novo.',
+        );
+      }
+      return jsonDecode(utf8.decode(response.bodyBytes))
+          as Map<String, dynamic>;
+    } on TimeoutException {
+      throw const RawgException(
+        'O RAWG demorou demais para responder. Tente de novo.',
+      );
+    } on SocketException {
+      throw const RawgException('Sem conexão com a internet.');
+    } on http.ClientException {
+      throw const RawgException(
+        'Não foi possível falar com o RAWG. Verifique sua conexão.',
+      );
+    } on FormatException {
+      throw const RawgException('Resposta inesperada do RAWG.');
+    }
+  }
+
+  List<CatalogGame> _parseList(Map<String, dynamic> json) {
+    final results = (json['results'] as List?) ?? const [];
+    return results.whereType<Map<String, dynamic>>().map(parseGame).toList();
+  }
+
+  /// Converte um item da resposta do RAWG em [CatalogGame].
+  @visibleForTesting
+  static CatalogGame parseGame(Map<String, dynamic> json) {
+    List<String> slugs(String key, {String? inner}) {
+      final list = (json[key] as List?) ?? const [];
+      return list
+          .whereType<Map>()
+          .map(
+            (e) => (inner == null ? e : e[inner] as Map?)?['slug'] as String?,
+          )
+          .whereType<String>()
+          .toList();
+    }
+
+    final genreSlugs = slugs('genres');
+    final mainGenreSlug = genreSlugs.firstWhere(
+      (s) => s != 'indie' && RawgMappings.genres.containsKey(s),
+      orElse: () => genreSlugs.isEmpty ? '' : genreSlugs.first,
+    );
+
+    final tags = <String>{
+      if (genreSlugs.contains('indie')) 'Indie',
+      for (final slug in slugs('tags'))
+        if (RawgMappings.tags[slug] != null) RawgMappings.tags[slug]!,
+    }.take(6).toList();
+
+    final released = json['released'] as String?;
+    final year = released != null && released.length >= 4
+        ? int.tryParse(released.substring(0, 4))
+        : null;
+
+    return CatalogGame(
+      id: (json['id'] as num).toInt(),
+      name: (json['name'] as String?)?.trim() ?? 'Sem nome',
+      year: year,
+      genre: RawgMappings.genres[mainGenreSlug],
+      genreSlugs: genreSlugs,
+      platforms: RawgMappings.platformFamilies(
+        slugs('parent_platforms', inner: 'platform'),
+        slugs('platforms', inner: 'platform'),
+      ),
+      tags: tags,
+      imageUrl: json['background_image'] as String?,
+      playtime: (json['playtime'] as num?)?.toInt(),
+      rating: (json['rating'] as num?)?.toDouble(),
+    );
+  }
+}
+
+/// Deixa o [RawgClient] disponível para as telas.
+class CatalogScope extends InheritedWidget {
+  const CatalogScope({super.key, required this.client, required super.child});
+
+  final RawgClient client;
+
+  static RawgClient of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<CatalogScope>()!.client;
+
+  @override
+  bool updateShouldNotify(CatalogScope oldWidget) => client != oldWidget.client;
+}

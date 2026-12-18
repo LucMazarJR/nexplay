@@ -1,22 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/themes.dart';
-import 'package:nexplay/features/library/pages/game_library.dart';
+import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/home/home_shell.dart';
+import 'package:nexplay/features/library/data/game_store.dart';
+import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final prefs = await SharedPreferences.getInstance();
+  final library = LibraryController(PrefsGameStore(prefs));
+  await library.load();
+
+  runApp(MyApp(library: library, catalog: RawgClient.fromEnvironment()));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, required this.library, required this.catalog});
+
+  final LibraryController library;
+  final RawgClient catalog;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Nexplay',
-      theme: AppTheme.appTheme,
-      themeMode: ThemeMode.dark,
-      debugShowCheckedModeBanner: false,
-      home: GameLibrary(),
+    return CatalogScope(
+      client: catalog,
+      child: LibraryScope(
+        controller: library,
+        child: MaterialApp(
+          title: 'Nexplay',
+          theme: AppTheme.appTheme,
+          themeMode: ThemeMode.dark,
+          debugShowCheckedModeBanner: false,
+          // Textos do sistema (botão voltar, menus, campos) em português.
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const HomeShell(),
+        ),
+      ),
     );
   }
 }
