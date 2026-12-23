@@ -21,7 +21,11 @@ class _HomeShellState extends State<HomeShell> {
       // IndexedStack mantém o estado de cada aba ao trocar.
       body: IndexedStack(
         index: _index,
-        children: const [GameLibrary(), DiscoverPage(), SmartSearchPage()],
+        children: [
+          const GameLibrary(),
+          const DiscoverPage(),
+          SmartSearchPage(visible: _index == 2),
+        ],
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(

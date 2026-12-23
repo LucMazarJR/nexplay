@@ -5,8 +5,11 @@ import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
+import 'package:nexplay/features/catalog/state/catalog_feed.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
+import 'package:nexplay/features/catalog/widgets/catalog_shelf.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/search/query_parser.dart';
@@ -20,7 +23,11 @@ const List<String> _examples = [
 
 /// Busca descrevendo o que a pessoa quer jogar.
 class SmartSearchPage extends StatefulWidget {
-  const SmartSearchPage({super.key});
+  const SmartSearchPage({super.key, this.visible = true});
+
+  /// A aba está aberta? O HomeShell constrói todas as abas de uma vez, e as
+  /// fileiras do RAWG só devem carregar quando esta aparecer.
+  final bool visible;
 
   @override
   State<SmartSearchPage> createState() => _SmartSearchPageState();
@@ -40,6 +47,25 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
   int _requestId = 0;
   final Set<int> _adding = {};
 
+  /// Vira true quando a aba é aberta pela primeira vez e não volta atrás.
+  late bool _opened = widget.visible;
+
+  // Ficam aqui, e não nas fileiras, para durar a sessão inteira.
+  late final _trending = CatalogFeed(
+    CatalogScope.of(context),
+    const CatalogFilters(period: ReleasePeriod.ultimos12Meses),
+  );
+  late final _releases = CatalogFeed(
+    CatalogScope.of(context),
+    const CatalogFilters(period: ReleasePeriod.ultimos60Dias),
+  );
+
+  @override
+  void didUpdateWidget(SmartSearchPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible) _opened = true;
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -57,6 +83,17 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
       _criteria = parseQuery(query);
     });
     _fetchDiscover();
+  }
+
+  /// Volta para o começo, com os exemplos e as fileiras.
+  void _clear() {
+    _requestId++; // Ignora a busca que ainda estiver no caminho.
+    _controller.clear();
+    setState(() {
+      _query = null;
+      _criteria = [];
+      _discover = [];
+    });
   }
 
   void _removeCriterion(Criterion criterion) {
@@ -161,8 +198,9 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
               controller: _controller,
               focusNode: _focusNode,
               onSubmit: _run,
+              onClear: _query == null ? null : _clear,
             ),
-            if (_query == null)
+            if (_query == null) ...[
               _Section(
                 title: 'Experimente',
                 child: Wrap(
@@ -185,8 +223,16 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
                       ),
                   ],
                 ),
-              )
-            else ...[
+              ),
+              if (configured && _opened) ...[
+                CatalogShelf(title: 'Em alta', feed: _trending),
+                CatalogShelf(title: 'Lançamentos', feed: _releases),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: RawgCredit(),
+                ),
+              ],
+            ] else ...[
               _Section(
                 title: 'Entendi assim',
                 child: _criteria.isEmpty
@@ -326,11 +372,15 @@ class _QueryBox extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onSubmit,
+    required this.onClear,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String?> onSubmit;
+
+  /// Nulo quando não há busca para limpar.
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -365,30 +415,38 @@ class _QueryBox extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Semantics(
-              button: true,
-              child: Tooltip(
-                message: 'Buscar',
-                child: Material(
-                  color: AppColors.accent,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onSubmit(null),
-                    child: const SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.arrow_upward_rounded,
-                        color: AppColors.onAccent,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (onClear != null)
+                TextButton(
+                  onPressed: onClear,
+                  child: const Text('Limpar busca'),
+                ),
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                child: Tooltip(
+                  message: 'Buscar',
+                  child: Material(
+                    color: AppColors.accent,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onSubmit(null),
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          Icons.arrow_upward_rounded,
+                          color: AppColors.onAccent,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),

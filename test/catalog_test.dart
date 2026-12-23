@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -46,7 +47,27 @@ RawgClient fakeRawg(
   );
 }
 
+/// A fonte padrão dos testes é bem mais larga que as do app; com as de verdade
+/// dá para saber se o texto cabe.
+Future<void> loadAppFonts() async {
+  for (final (family, files) in [
+    ('Barlow', ['Barlow-Regular', 'Barlow-SemiBold', 'Barlow-Bold']),
+    ('Barlow Condensed', ['BarlowCondensed-Bold']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load('assets/fonts/$file.ttf'));
+    }
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await loadAppFonts();
+  });
+
   group('capa do RAWG', () {
     String? cover(Object? url) => RawgClient.parseGame({
       'id': 1,
@@ -226,6 +247,117 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Resultado antigo'), findsNothing);
       expect(find.text('Resultado novo'), findsWidgets);
+    });
+  });
+
+  group('fileiras da aba Buscar', () {
+    const emAlta = '2025-12-23,2026-12-23';
+    const lancamentos = '2026-10-24,2026-12-23';
+
+    Future<http.Response> shelves(Map<String, String> params) async =>
+        jsonResponse({
+          'results': params['dates'] == emAlta
+              ? [rawgGame(1, 'Celeste'), rawgGame(2, 'Balatro')]
+              : [rawgGame(3, 'Outer Wilds')],
+        });
+
+    testWidgets('só carrega ao abrir a aba, e uma vez por sessão', (
+      tester,
+    ) async {
+      final calls = <Uri>[];
+      await pumpApp(tester, catalog: fakeRawg(calls, shelves));
+      expect(calls, isEmpty);
+
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Outer Wilds'),
+        200,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+      expect(calls.map((c) => c.queryParameters['dates']), [
+        emAlta,
+        lancamentos,
+      ]);
+
+      // Troca de aba e volta, faz uma busca e limpa: nada de pedir de novo.
+      await tester.tap(find.text('Biblioteca').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Lançamentos'), const Offset(0, 1000));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'celeste');
+      await tester.tap(find.byTooltip('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Em alta'), findsNothing);
+      await tester.tap(find.text('Limpar busca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Em alta'), findsOneWidget);
+      expect(calls.where((c) => c.queryParameters.containsKey('dates')), [
+        calls[0],
+        calls[1],
+      ]);
+    });
+
+    testWidgets('marca o que já está na biblioteca', (tester) async {
+      await pumpApp(
+        tester,
+        games: [testGame('Celeste')],
+        catalog: fakeRawg([], shelves),
+      );
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Na biblioteca'), findsOneWidget);
+    });
+
+    testWidgets('erro em uma fileira não derruba a outra', (tester) async {
+      var falhar = true;
+      await pumpApp(
+        tester,
+        catalog: fakeRawg([], (params) async {
+          if (params['dates'] == emAlta && falhar) {
+            throw http.ClientException('sem rede');
+          }
+          return shelves(params);
+        }),
+      );
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Verifique sua conexão'), findsOneWidget);
+      expect(find.text('Outer Wilds'), findsOneWidget);
+
+      falhar = false;
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Celeste'), findsOneWidget);
+    });
+
+    testWidgets('sem chave não aparecem', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Experimente'), findsOneWidget);
+      expect(find.text('Em alta'), findsNothing);
+      expect(find.text('Lançamentos'), findsNothing);
+    });
+
+    testWidgets('aguentam fonte grande do sistema', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        games: [testGame('Celeste')],
+        catalog: fakeRawg([], shelves),
+      );
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Outer Wilds'),
+        200,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
