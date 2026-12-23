@@ -692,7 +692,7 @@ class _BackCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: coverColorsFor(item.title).background,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(24),
           ),
         ),
       ),
@@ -708,9 +708,9 @@ class _DeckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24)),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(24),
         child: LayoutBuilder(
           builder: (context, constraints) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -928,7 +928,7 @@ class _MatchView extends StatelessWidget {
                     title: item.title,
                     imageUrl: item.imageUrl,
                     imagePath: item.imagePath,
-                    radius: 6,
+                    radius: 10,
                     monoSize: 52,
                   ),
                 ),

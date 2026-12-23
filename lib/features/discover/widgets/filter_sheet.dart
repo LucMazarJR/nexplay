@@ -200,7 +200,7 @@ class _Option extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: Material(
         color: selected ? AppColors.accentContainer : AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

@@ -188,14 +188,14 @@ class _GameDetailPageState extends State<GameDetailPage> {
               height: 144,
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.background, width: 3),
                 ),
                 child: CoverArt(
                   title: game.name,
                   imageUrl: game.coverUrl,
                   imagePath: game.coverPath,
-                  radius: 5,
+                  radius: 11,
                   monoSize: 42,
                 ),
               ),

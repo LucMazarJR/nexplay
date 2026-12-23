@@ -182,7 +182,7 @@ class _Stamp extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xB30F1014),
           border: Border.all(color: color, width: 2.5),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Text(
           label.toUpperCase(),
