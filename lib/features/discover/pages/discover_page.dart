@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/formatters.dart';
@@ -11,10 +12,11 @@ import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
+import 'package:nexplay/features/discover/discover_filter.dart';
 import 'package:nexplay/features/discover/recommender.dart';
+import 'package:nexplay/features/discover/widgets/filter_sheet.dart';
 import 'package:nexplay/features/discover/widgets/swipe_card.dart';
 import 'package:nexplay/features/library/models/game.dart';
-import 'package:nexplay/features/library/models/game_options.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 
@@ -81,7 +83,7 @@ class DiscoverPage extends StatefulWidget {
 class _DiscoverPageState extends State<DiscoverPage> {
   final _cardKey = GlobalKey<SwipeCardState>();
   DiscoverMode _mode = DiscoverMode.fila;
-  String? _platform;
+  DiscoverFilter _filter = const DiscoverFilter();
 
   /// Conta os gestos; entra na chave do card para cada card ser "novo".
   int _swipes = 0;
@@ -122,14 +124,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (_queue.length != ids.length) _rankQueue();
   }
 
-  /// Jogos que podem aparecer em "Da minha fila", por id.
+  /// Jogos da biblioteca que passam nos filtros, por id.
   Map<String, Game> _queueGames(LibraryController library) => {
     for (final game in library.games)
-      if (game.status == GameStatus.novo &&
-          (_platform == null ||
-              game.platform == _platform ||
-              game.platforms.contains(_platform)))
-        game.id: game,
+      if (_filter.matches(game)) game.id: game,
   };
 
   /// Refaz a ordem da fila com o que se sabe agora do gosto da pessoa.
@@ -165,9 +163,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
         _DeckItem.fromGame(game, why: _whyInQueue(game)),
   ];
 
-  String _whyInQueue(Game game) =>
-      _recommender.reasonFor(GameTraits.ofGame(game)) ??
-      'Na sua fila ${formatTimeAgo(game.addedAt)}';
+  String _whyInQueue(Game game) {
+    if (_filter.started) {
+      final days = game.daysSincePlayed();
+      if (days == null) return 'Sem registro de quando você jogou';
+      final now = DateTime.now();
+      final played = now.subtract(Duration(days: days));
+      return 'Você não joga ${formatTimeAgo(played, now: now)}';
+    }
+    return _recommender.reasonFor(GameTraits.ofGame(game)) ??
+        'Na sua fila ${formatTimeAgo(game.addedAt)}';
+  }
 
   List<_DeckItem> _suggestionDeck(LibraryController library) {
     return _suggestions
@@ -180,16 +186,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
         .toList();
   }
 
-  Future<void> _loadSuggestions({bool reset = false}) async {
+  /// Esquece a lista atual e a resposta que ainda estiver a caminho.
+  void _resetSuggestions() {
+    _suggestionsRequest++;
+    _suggestions = [];
+    _suggestionsPage = 1;
+    _suggestionsExhausted = false;
+    _suggestionsError = null;
+    _loadingSuggestions = false;
+  }
+
+  Future<void> _loadSuggestions() async {
     final client = CatalogScope.of(context);
     final library = LibraryScope.read(context);
-    if (!client.isConfigured || (_loadingSuggestions && !reset)) return;
+    if (!client.isConfigured || _loadingSuggestions) return;
     final request = ++_suggestionsRequest;
-    if (reset) {
-      _suggestions = [];
-      _suggestionsPage = 1;
-      _suggestionsExhausted = false;
-    }
 
     final recommender = Recommender(
       library: library.games,
@@ -209,7 +220,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       for (var attempt = 0; attempt < 5; attempt++) {
         final results = await client.browse(
           genreSlugs: _suggestionGenres,
-          platformFamily: _platform,
+          platformFamily: _filter.platform,
           pageSize: _pageSize,
           page: _suggestionsPage,
         );
@@ -250,28 +261,33 @@ class _DiscoverPageState extends State<DiscoverPage> {
     ];
   }
 
-  /// Os gêneros do gosto da pessoa ou, sem histórico, os mais comuns na
-  /// biblioteca dela. Devolve os slugs que o RAWG espera.
+  /// O gênero do filtro; sem ele, os do gosto da pessoa ou, sem histórico, os
+  /// mais comuns na biblioteca. Devolve os slugs que o RAWG espera.
   List<String> _genresToBrowse(
     LibraryController library,
     Recommender recommender,
   ) {
-    var genres = recommender.topGenres(3);
-    if (genres.isEmpty) {
-      final counts = <String, int>{};
-      for (final game in library.games) {
-        if (game.genre case final genre?) {
-          counts[genre] = (counts[genre] ?? 0) + 1;
-        }
-      }
-      genres = counts.keys.toList()
-        ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-    }
+    var genres = _filter.genre == null
+        ? recommender.topGenres(3)
+        : [_filter.genre!];
+    if (genres.isEmpty) genres = _genresByCount(library);
     return genres
         .map(RawgMappings.genreSlugFor)
         .whereType<String>()
         .take(3)
         .toList();
+  }
+
+  /// Gêneros que existem na biblioteca, dos mais comuns para os mais raros.
+  List<String> _genresByCount(LibraryController library) {
+    final counts = <String, int>{};
+    for (final game in library.games) {
+      if (game.genre case final genre?) {
+        counts[genre] = (counts[genre] ?? 0) + 1;
+      }
+    }
+    return counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
   }
 
   String _whySuggested(CatalogGame game, Recommender recommender) {
@@ -290,48 +306,31 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   Future<void> _chooseFilter() async {
-    final picked = await showModalBottomSheet<String>(
+    final genres = _genresByCount(LibraryScope.read(context));
+    final picked = await showModalBottomSheet<DiscoverFilter>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: SectionLabel('Plataforma'),
-            ),
-            for (final option in ['Todas', ...GameOptions.platforms])
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(option),
-                trailing:
-                    (option == 'Todas'
-                        ? _platform == null
-                        : _platform == option)
-                    ? const Icon(
-                        Icons.check_rounded,
-                        color: AppColors.accentSoft,
-                      )
-                    : null,
-                onTap: () => Navigator.of(context).pop(option),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FilterSheet(
+        initial: _filter,
+        // O gênero escolhido continua na lista mesmo se sair da biblioteca.
+        genres: {...genres, ?_filter.genre}.toList(),
+        forQueue: _mode == DiscoverMode.fila,
       ),
     );
-    if (picked == null) return;
+    if (picked != null && mounted) _applyFilter(picked);
+  }
+
+  void _applyFilter(DiscoverFilter filter) {
+    if (listEquals(filter.labels, _filter.labels)) return;
+    final sameCatalog = listEquals(filter.catalogLabels, _filter.catalogLabels);
     setState(() {
-      _platform = picked == 'Todas' ? null : picked;
+      _filter = filter;
       _queue = [];
       _rankQueue();
+      if (!sameCatalog) _resetSuggestions();
     });
-    if (_mode == DiscoverMode.novos ||
-        _suggestions.isNotEmpty ||
-        _loadingSuggestions) {
-      _loadSuggestions(reset: true);
-    }
+    if (!sameCatalog && _mode == DiscoverMode.novos) _loadSuggestions();
   }
 
   Future<void> _handleSwipe(_DeckItem item, bool liked) async {
@@ -411,8 +410,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       barrierDismissible: true,
       barrierLabel: 'Fechar',
       barrierColor: const Color(0xE60A0A0E),
-      pageBuilder: (context, _, _) =>
-          _MatchView(item: item, fromQueue: item.game != null),
+      pageBuilder: (context, _, _) => _MatchView(item: item),
     );
     if (open == true && mounted) {
       await Navigator.of(context).push(
@@ -440,6 +438,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ? _queueDeck(library)
         : _suggestionDeck(library);
     final current = deck.isEmpty ? null : deck.first;
+    // Situação e última vez não valem para os jogos do RAWG.
+    final activeFilters = _mode == DiscoverMode.fila
+        ? _filter.labels
+        : _filter.catalogLabels;
 
     return Scaffold(
       body: SafeArea(
@@ -466,9 +468,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _platform == null
+                              activeFilters.isEmpty
                                   ? 'O que jogar agora?'
-                                  : 'O que jogar agora? · $_platform',
+                                  : activeFilters.join(' · '),
                               style: AppText.subtitle,
                             ),
                           ],
@@ -476,10 +478,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       ),
                       RoundIconButton(
                         icon: Icons.tune_rounded,
-                        tooltip: 'Filtros',
+                        tooltip: activeFilters.isEmpty
+                            ? 'Filtros'
+                            : 'Filtros, ${activeFilters.length} em uso',
                         onPressed: _chooseFilter,
                         iconSize: 24,
-                        background: _platform == null
+                        background: activeFilters.isEmpty
                             ? Colors.transparent
                             : AppColors.accentContainer,
                       ),
@@ -495,7 +499,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 onChanged: _setMode,
                 options: [
                   for (final mode in DiscoverMode.values)
-                    (mode, mode.label, null),
+                    (
+                      mode,
+                      mode == DiscoverMode.fila && _filter.started
+                          ? 'Já começados'
+                          : mode.label,
+                      null,
+                    ),
                 ],
               ),
             ),
@@ -566,24 +576,42 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
+  String _emptyQueueMessage(LibraryController library) {
+    if (_filter.labels.isEmpty) {
+      return 'Jogos marcados como Novo aparecem aqui para você decidir o que jogar.';
+    }
+    final undated = _filter.countUndated(library.games);
+    if (undated > 0) {
+      return undated == 1
+          ? '1 jogo já começado não tem registro da última vez. Ele aparece em “Qualquer”.'
+          : '$undated jogos já começados não têm registro da última vez. Eles aparecem em “Qualquer”.';
+    }
+    return _filter.started
+        ? 'Aqui aparecem os jogos em Jogando, menos os que você já jogou hoje.'
+        : 'Nenhum jogo da sua fila combina com eles.';
+  }
+
   Widget _buildEmpty() {
     final configured = CatalogScope.of(context).isConfigured;
     if (_mode == DiscoverMode.fila) {
+      final filtered = _filter.labels.isNotEmpty;
       return Center(
         child: SingleChildScrollView(
           child: EmptyMessage(
             icon: Icons.inbox_outlined,
-            title: 'Sua fila está vazia',
-            message: _platform == null
-                ? 'Jogos marcados como Novo aparecem aqui para você decidir o que jogar.'
-                : 'Nenhum jogo Novo para $_platform na sua biblioteca.',
-            action: configured
+            title: filtered ? 'Nada com esses filtros' : 'Sua fila está vazia',
+            message: _emptyQueueMessage(LibraryScope.read(context)),
+            action: filtered || configured
                 ? OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 48),
                     ),
-                    onPressed: () => _setMode(DiscoverMode.novos),
-                    child: const Text('Ver jogos novos'),
+                    onPressed: () => filtered
+                        ? _applyFilter(const DiscoverFilter())
+                        : _setMode(DiscoverMode.novos),
+                    child: Text(
+                      filtered ? 'Limpar filtros' : 'Ver jogos novos',
+                    ),
                   )
                 : null,
           ),
@@ -614,12 +642,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ? 'Não deu para carregar'
               : 'Acabaram as sugestões',
           message:
-              _suggestionsError ??
-              'Volte mais tarde ou troque o filtro de plataforma.',
+              _suggestionsError ?? 'Volte mais tarde ou troque os filtros.',
           action: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
             // Depois de um erro, continua da página em que parou.
-            onPressed: () => _loadSuggestions(reset: _suggestionsExhausted),
+            onPressed: () {
+              if (_suggestionsExhausted) _resetSuggestions();
+              _loadSuggestions();
+            },
             child: const Text('Tentar de novo'),
           ),
         ),
@@ -661,72 +691,80 @@ class _DeckCard extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: CoverArt(
-                title: item.title,
-                imageUrl: item.imageUrl,
-                imagePath: item.imagePath,
-                radius: 0,
-                monoSize: 120,
-                monoOnTop: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: CoverArt(
+                  title: item.title,
+                  imageUrl: item.imageUrl,
+                  imagePath: item.imagePath,
+                  radius: 0,
+                  monoSize: 120,
+                  monoOnTop: true,
+                ),
               ),
-            ),
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.why,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 32,
-                      height: 1.05,
-                    ),
-                  ),
-                  if (item.meta.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      item.meta,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textMuted,
+              // O texto nunca passa da altura do card: com fonte muito grande em
+              // tela baixa ele é cortado no fim, sem estourar.
+              Container(
+                color: AppColors.surface,
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.why,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textMuted,
+                        ),
                       ),
-                    ),
-                  ],
-                  if (item.tags.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      item.tags.take(3).join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textMuted,
+                      const SizedBox(height: 4),
+                      Text(
+                        item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 32,
+                          height: 1.05,
+                        ),
                       ),
-                    ),
-                  ],
-                ],
+                      if (item.meta.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          item.meta,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                      if (item.tags.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          item.tags.take(3).join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -770,7 +808,7 @@ class _ActionRow extends StatelessWidget {
       );
     }
 
-    return Row(
+    final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -831,20 +869,24 @@ class _ActionRow extends StatelessWidget {
         ),
       ],
     );
+    // Com fonte muito grande em tela estreita, encolhe em vez de estourar.
+    return FittedBox(fit: BoxFit.scaleDown, child: row);
   }
 }
 
 class _MatchView extends StatelessWidget {
-  const _MatchView({required this.item, required this.fromQueue});
+  const _MatchView({required this.item});
 
   final _DeckItem item;
-  final bool fromQueue;
 
   @override
   Widget build(BuildContext context) {
-    final text = fromQueue
-        ? '${item.title} saiu da fila e foi para Jogando.'
-        : '${item.title} entrou na sua biblioteca como Novo.';
+    // O status é o de antes do gesto.
+    final text = switch (item.game?.status) {
+      null => '${item.title} entrou na sua biblioteca como Novo.',
+      GameStatus.jogando => '${item.title} ficou marcado como jogado hoje.',
+      _ => '${item.title} saiu da fila e foi para Jogando.',
+    };
 
     return SafeArea(
       child: Center(
@@ -868,7 +910,7 @@ class _MatchView extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  fromQueue ? 'Bora jogar!' : 'Boa escolha!',
+                  item.game != null ? 'Bora jogar!' : 'Boa escolha!',
                   style: const TextStyle(
                     fontFamily: AppTheme.displayFont,
                     fontWeight: FontWeight.w700,
