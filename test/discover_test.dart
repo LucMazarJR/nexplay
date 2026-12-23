@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/discover/discover_filter.dart';
+import 'package:nexplay/features/discover/widgets/swipe_card.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
@@ -35,10 +36,14 @@ Future<void> openDiscover(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// O jogo do card da frente (os de trás não têm texto).
+/// O jogo do card da frente.
 String topCard(LibraryController library) => library.games
     .map((game) => game.name)
-    .singleWhere((name) => find.text(name).evaluate().isNotEmpty);
+    .singleWhere((name) => onFrontCard(name).evaluate().isNotEmpty);
+
+/// Um texto só no card da frente: os de trás mostram os próximos jogos.
+Finder onFrontCard(String text) =>
+    find.descendant(of: find.byType(SwipeCard), matching: find.text(text));
 
 Future<void> skip(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Pular'));
@@ -72,6 +77,35 @@ Future<void> chooseFilters(WidgetTester tester, List<String> options) async {
 }
 
 void main() {
+  testWidgets('o próximo jogo aparece atrás enquanto o card é arrastado', (
+    tester,
+  ) async {
+    final library = await pumpApp(
+      tester,
+      games: [testGame('Celeste'), testGame('Hades')],
+    );
+    await openDiscover(tester);
+    final front = topCard(library);
+    final next = library.games
+        .map((g) => g.name)
+        .singleWhere((n) => n != front);
+    final cards = find.text(next);
+    final atRest = tester.getRect(cards);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SwipeCard)),
+    );
+    await gesture.moveBy(const Offset(120, 0));
+    await gesture.moveBy(const Offset(120, 0));
+    await tester.pump();
+    // Ainda com o dedo na tela, ele já está maior, chegando no lugar.
+    expect(onFrontCard(front), findsOneWidget);
+    expect(tester.getRect(cards).height, greaterThan(atRest.height));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   group('sortear', () {
     testWidgets('troca o card da frente e respeita os filtros', (tester) async {
       final library = await pumpApp(
@@ -367,7 +401,13 @@ void main() {
         ],
       );
       await openDiscover(tester);
-      expect(find.textContaining('Na sua fila'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SwipeCard),
+          matching: find.textContaining('Na sua fila'),
+        ),
+        findsOneWidget,
+      );
 
       final round = <String>[];
       for (var i = 0; i < 8; i++) {

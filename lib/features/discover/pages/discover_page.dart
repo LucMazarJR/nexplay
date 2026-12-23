@@ -83,6 +83,9 @@ class DiscoverPage extends StatefulWidget {
 
 class _DiscoverPageState extends State<DiscoverPage> {
   final _cardKey = GlobalKey<SwipeCardState>();
+
+  /// Quanto o card da frente já foi arrastado, de 0 a 1.
+  final _dragProgress = ValueNotifier<double>(0);
   DiscoverMode _mode = DiscoverMode.fila;
   DiscoverFilter _filter = const DiscoverFilter();
 
@@ -115,6 +118,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   /// Gêneros pedidos ao RAWG. São os mesmos em todas as páginas de uma lista.
   List<String> _suggestionGenres = [];
+
+  @override
+  void dispose() {
+    _dragProgress.dispose();
+    super.dispose();
+  }
 
   /// Roda de novo sempre que a biblioteca muda.
   @override
@@ -560,30 +569,25 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
     return Stack(
       children: [
-        if (next2 != null)
-          Positioned(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: 0,
-            child: _BackCard(item: next2, opacity: 0.35),
-          ),
-        if (next1 != null)
-          Positioned(
-            left: 12,
-            right: 12,
-            top: 12,
-            bottom: 12,
-            child: _BackCard(item: next1, opacity: 0.6),
-          ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
+        for (final (index, item) in [next2, next1].indexed)
+          if (item != null)
+            Positioned.fill(
+              bottom: 24,
+              child: _BackCard(
+                // Com a chave, o card que passa do fundo para o meio continua
+                // com a capa que já carregou.
+                key: ValueKey('back-${item.key}'),
+                item: item,
+                depth: 2 - index,
+                progress: _dragProgress,
+              ),
+            ),
+        Positioned.fill(
           bottom: 24,
           child: SwipeCard(
             key: _cardKey,
             likeLabel: _mode.likeLabel,
+            progress: _dragProgress,
             onSwipe: (liked) => _handleSwipe(current, liked),
             // A chave de valor garante um card novo (sem o arrasto anterior).
             child: KeyedSubtree(
@@ -678,23 +682,48 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 }
 
+/// Um dos cards de trás. Ele já é o card do próximo jogo, menor e mais escuro,
+/// e avança para o lugar do da frente conforme o arrasto.
 class _BackCard extends StatelessWidget {
-  const _BackCard({required this.item, required this.opacity});
+  const _BackCard({
+    super.key,
+    required this.item,
+    required this.depth,
+    required this.progress,
+  });
 
   final _DeckItem item;
-  final double opacity;
+
+  /// 1 é o logo atrás da frente; 2, o seguinte.
+  final int depth;
+  final ValueListenable<double> progress;
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: Opacity(
-        opacity: opacity,
-        child: Container(
-          decoration: BoxDecoration(
-            color: coverColorsFor(item.title).background,
-            borderRadius: BorderRadius.circular(24),
-          ),
-        ),
+      child: ValueListenableBuilder(
+        valueListenable: progress,
+        child: _DeckCard(item: item),
+        builder: (context, progress, card) {
+          final distance = depth - progress;
+          return Transform.translate(
+            offset: Offset(0, 12 * distance),
+            child: Transform.scale(
+              scale: 1 - 0.07 * distance,
+              alignment: Alignment.bottomCenter,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: AppColors.background.withValues(
+                    alpha: 0.35 * distance,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: card,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

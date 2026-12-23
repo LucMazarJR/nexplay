@@ -12,9 +12,14 @@ class SwipeCard extends StatefulWidget {
     required this.onSwipe,
     required this.likeLabel,
     this.skipLabel = 'Pular',
+    this.progress,
   });
 
   final Widget child;
+
+  /// Recebe o quanto o card já saiu do lugar, de 0 a 1, para quem está atrás
+  /// acompanhar o gesto.
+  final ValueNotifier<double>? progress;
 
   /// Chamado quando o card sai da tela. `liked` é true para a direita.
   final ValueChanged<bool> onSwipe;
@@ -42,7 +47,7 @@ class SwipeCardState extends State<SwipeCard>
           duration: const Duration(milliseconds: 220),
         )..addListener(() {
           final animation = _animation;
-          if (animation != null) setState(() => _offset = animation.value);
+          if (animation != null) _moveTo(animation.value);
         });
   }
 
@@ -55,7 +60,16 @@ class SwipeCardState extends State<SwipeCard>
       _animation = null;
       _offset = Offset.zero;
       _leaving = false;
+      // Depois do frame: não dá para avisar outro widget no meio do build.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => widget.progress?.value = 0,
+      );
     }
+  }
+
+  void _moveTo(Offset offset) {
+    setState(() => _offset = offset);
+    widget.progress?.value = (offset.dx.abs() / (_width * 0.5)).clamp(0, 1);
   }
 
   @override
@@ -88,7 +102,7 @@ class SwipeCardState extends State<SwipeCard>
 
   void _onPanUpdate(DragUpdateDetails details) {
     if (_leaving) return;
-    setState(() => _offset += details.delta);
+    _moveTo(_offset + details.delta);
   }
 
   void _onPanEnd(DragEndDetails details) {
@@ -100,7 +114,7 @@ class SwipeCardState extends State<SwipeCard>
     } else if (_offset.dx < -threshold || velocity < -900) {
       swipe(false);
     } else if (_reduceMotion) {
-      setState(() => _offset = Offset.zero);
+      _moveTo(Offset.zero);
     } else {
       _animateTo(Offset.zero);
     }
