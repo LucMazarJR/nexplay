@@ -176,6 +176,123 @@ void main() {
     });
   });
 
+  group('no momento', () {
+    final queue = [
+      testGame(
+        'RPG novo',
+        genre: 'RPG',
+        tags: ['Por turnos'],
+        playtimeHours: 40,
+      ),
+      testGame('Outro', genre: 'Ação', tags: ['Roguelike'], playtimeHours: 4),
+    ];
+    // Gosta mais de RPG, mas também de ação.
+    final gosto = [
+      testGame(
+        'Ação zerado',
+        status: GameStatus.finalizado,
+        genre: 'Ação',
+        tags: ['Roguelike'],
+        rating: 5,
+        playtimeHours: 4,
+      ),
+      for (var i = 0; i < 2; i++)
+        testGame(
+          'RPG zerado $i',
+          status: GameStatus.finalizado,
+          genre: 'RPG',
+          tags: ['Por turnos'],
+          rating: 5,
+          playtimeHours: 40,
+        ),
+    ];
+
+    test('varia do que está sendo jogado, mesmo sendo o gosto da pessoa', () {
+      final playing = testGame(
+        'RPG de agora',
+        status: GameStatus.jogando,
+        genre: 'RPG',
+        tags: ['Por turnos'],
+        playtimeHours: 60,
+      );
+      List<String> ranked({required bool vary}) => [
+        for (final game in Recommender(
+          library: [...gosto, playing, ...queue],
+          vary: vary,
+          now: _now,
+        ).rank(queue, GameTraits.ofGame))
+          game.name,
+      ];
+
+      expect(ranked(vary: true).first, 'Outro');
+      expect(ranked(vary: false).first, 'RPG novo');
+
+      final recommender = Recommender(
+        library: [...gosto, playing, ...queue],
+        now: _now,
+      );
+      expect(recommender.varyingFrom?.name, 'RPG de agora');
+      expect(
+        recommender.differentFrom(GameTraits.ofGame(queue.last)),
+        'RPG de agora',
+      );
+      expect(recommender.differentFrom(GameTraits.ofGame(queue.first)), isNull);
+    });
+
+    test('jogado há muito tempo já não pesa', () {
+      final old = gosto.first.copyWith(
+        lastPlayedAt: _now.subtract(const Duration(days: 200)),
+      );
+      final recommender = Recommender(library: [old, ...queue], now: _now);
+      expect(recommender.varyingFrom, isNull);
+    });
+
+    test('o que acabou de ser curtido puxa os parecidos', () {
+      final likes = [
+        for (var i = 0; i < 3; i++)
+          _signal('Curtido $i', liked: true, genre: 'Puzzle'),
+      ];
+      final games = [
+        testGame('Ação', genre: 'Ação'),
+        testGame('Corrida', genre: 'Corrida'),
+        testGame('Puzzle', genre: 'Puzzle'),
+      ];
+      expect(_rank(games, signals: likes).first, 'Puzzle');
+    });
+
+    test('largar um jogo afasta os parecidos', () {
+      final dropped = testGame(
+        'Largado',
+        status: GameStatus.larguei,
+        genre: 'Corrida',
+      );
+      final games = [
+        testGame('Corrida', genre: 'Corrida'),
+        testGame('Puzzle', genre: 'Puzzle'),
+      ];
+      expect(_rank(games, played: [dropped]).last, 'Corrida');
+    });
+
+    test('mistura os grupos na proporção pedida', () {
+      final games = [
+        for (var i = 0; i < 60; i++) testGame('novo $i'),
+        for (var i = 0; i < 60; i++)
+          testGame('volta $i', status: GameStatus.rejogar),
+      ];
+      final top = Recommender(library: games, now: _now)
+          .rank(
+            games,
+            GameTraits.ofGame,
+            groupOf: (game) => game.status == GameStatus.novo
+                ? ('novos', 0.75)
+                : ('rejogar', 0.25),
+          )
+          .take(20);
+      final again = top.where((g) => g.status == GameStatus.rejogar).length;
+      expect(again, inInclusiveRange(4, 6));
+    });
+  });
+
   group('embaralhada do dia', () {
     final games = [
       for (var i = 0; i < 26; i++) testGame(String.fromCharCode(65 + i)),

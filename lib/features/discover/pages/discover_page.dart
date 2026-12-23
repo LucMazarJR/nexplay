@@ -14,18 +14,28 @@ import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
 import 'package:nexplay/features/discover/discover_filter.dart';
+import 'package:nexplay/features/discover/franchises.dart';
 import 'package:nexplay/features/discover/recommender.dart';
 import 'package:nexplay/features/discover/widgets/filter_sheet.dart';
 import 'package:nexplay/features/discover/widgets/swipe_card.dart';
+import 'package:nexplay/features/discover/widgets/up_next_list.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
+import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 
 enum DiscoverMode {
-  fila('Da minha fila', 'Jogar agora', Icons.play_arrow_rounded),
-  novos('Jogos novos', 'Quero', Icons.add_rounded);
+  fila('Da biblioteca', 'Quero jogar', Icons.playlist_add_rounded),
+  novos('Jogos novos', 'Quero', Icons.add_rounded),
 
-  const DiscoverMode(this.label, this.likeLabel, this.likeIcon);
+  /// Os escolhidos. É uma lista, sem cards para arrastar.
+  proximos('Próximos');
+
+  const DiscoverMode(
+    this.label, [
+    this.likeLabel = '',
+    this.likeIcon = Icons.add_rounded,
+  ]);
 
   final String label;
   final String likeLabel;
@@ -40,11 +50,14 @@ const _pageSize = 20;
 
 /// Um card do baralho: ou um jogo da biblioteca, ou um sugerido pelo RAWG.
 class _DeckItem {
-  _DeckItem.fromGame(Game this.game, {required this.why})
+  _DeckItem.fromGame(Game this.game, {required this.why, int franchiseSize = 1})
     : catalog = null,
       key = 'g-${game.id}',
       title = game.name,
-      meta = game.meta,
+      meta = [
+        if (game.meta.isNotEmpty) game.meta,
+        if (franchiseSize > 1) 'Franquia com $franchiseSize jogos',
+      ].join(' · '),
       genre = game.genre,
       tags = game.tags;
 
@@ -101,6 +114,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   /// voltam depois de todos os outros.
   final List<String> _seen = [];
 
+  Franchises _franchises = Franchises(const []);
+
   /// O recomendador que montou a ordem atual da fila.
   Recommender _recommender = Recommender(library: const []);
 
@@ -134,11 +149,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (_queue.length != ids.length) _rankQueue();
   }
 
-  /// Jogos da biblioteca que passam nos filtros, por id.
-  Map<String, Game> _queueGames(LibraryController library) => {
-    for (final game in library.games)
-      if (_filter.matches(game)) game.id: game,
-  };
+  /// Jogos da biblioteca que passam nos filtros, por id. Cada franquia entra
+  /// com um só.
+  Map<String, Game> _queueGames(LibraryController library) {
+    _franchises = Franchises(library.games);
+    return {
+      for (final game in _franchises.onePerFranchise(
+        library.games.where(_filter.matches),
+      ))
+        game.id: game,
+    };
+  }
 
   /// Refaz a ordem da fila com o que se sabe agora do gosto da pessoa.
   void _rankQueue() {
@@ -154,11 +175,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
     _recommender = Recommender(
       library: library.games,
       signals: library.signals,
+      vary: _filter.vary,
       now: now,
     );
     final ranked = _recommender.rank(
       dailyShuffle(games.values.toList(), now),
       GameTraits.ofGame,
+      groupOf: (game) {
+        final group = DeckGroup.of(game) ?? DeckGroup.novos;
+        return (group, group.share);
+      },
       previous: visible.map(GameTraits.ofGame).toList(),
     );
     _queue = [
@@ -170,19 +196,31 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<_DeckItem> _queueDeck(LibraryController library) => [
     for (final id in _queue.take(_visibleCards))
       if (library.byId(id) case final game?)
-        _DeckItem.fromGame(game, why: _whyInQueue(game)),
+        _DeckItem.fromGame(
+          game,
+          why: _whyInQueue(game),
+          franchiseSize: _franchises.membersWith(game).length,
+        ),
   ];
 
   String _whyInQueue(Game game) {
-    if (_filter.started) {
+    final group = DeckGroup.of(game);
+    final note = game.notes.trim().split('\n').first;
+    if (group == DeckGroup.rejogar && note.isNotEmpty) return 'Falta: $note';
+    if (group == DeckGroup.rejogar || group == DeckGroup.semFim) {
+      final label = group!.label;
       final days = game.daysSincePlayed();
-      if (days == null) return 'Sem registro de quando você jogou';
+      if (days == null) return '$label, sem registro de quando você jogou';
       final now = DateTime.now();
       final played = now.subtract(Duration(days: days));
-      return 'Você não joga ${formatTimeAgo(played, now: now)}';
+      return '$label, você não joga ${formatTimeAgo(played, now: now)}';
     }
-    return _recommender.reasonFor(GameTraits.ofGame(game)) ??
-        'Na sua fila ${formatTimeAgo(game.addedAt)}';
+    final traits = GameTraits.ofGame(game);
+    if (_recommender.reasonFor(traits) case final reason?) return reason;
+    final last = _recommender.differentFrom(traits);
+    return last == null
+        ? 'Na sua fila ${formatTimeAgo(game.addedAt)}'
+        : 'Bem diferente de $last';
   }
 
   List<_DeckItem> _suggestionDeck(LibraryController library) {
@@ -215,6 +253,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final recommender = Recommender(
       library: library.games,
       signals: library.signals,
+      vary: _filter.vary,
     );
     if (_suggestionsPage == 1) {
       _suggestionGenres = _genresToBrowse(library, recommender);
@@ -326,6 +365,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         // O gênero escolhido continua na lista mesmo se sair da biblioteca.
         genres: {...genres, ?_filter.genre}.toList(),
         forQueue: _mode == DiscoverMode.fila,
+        lastGame: _recommender.varyingFrom?.name,
       ),
     );
     if (picked != null && mounted) _applyFilter(picked);
@@ -373,16 +413,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
 
     if (game != null) {
-      final saving = liked ? library.playNow(game.id) : null;
+      final saving = liked ? library.setUpNext(game.id, true) : null;
       setState(() {
         _swipes++;
-        _seen
-          ..remove(game.id)
-          ..add(game.id);
+        _seen.remove(game.id);
+        if (!liked) _seen.add(game.id);
         _rankQueue();
       });
       await saving;
-      if (liked && mounted) await _showMatch(item, game.id);
       return;
     }
 
@@ -423,6 +461,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (_suggestionDeck(library).length < _visibleCards) _loadSuggestions();
   }
 
+  Future<void> _play(Game game) async {
+    final library = LibraryScope.read(context);
+    if (!await settleCurrentGame(context, startingId: game.id)) return;
+    await library.setStatus(game.id, GameStatus.jogando);
+    if (mounted) await _showMatch(_DeckItem.fromGame(game, why: ''), game.id);
+  }
+
   Future<void> _showMatch(_DeckItem item, String gameId) async {
     final open = await showGeneralDialog<bool>(
       context: context,
@@ -453,14 +498,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
   @override
   Widget build(BuildContext context) {
     final library = LibraryScope.of(context);
-    final deck = _mode == DiscoverMode.fila
-        ? _queueDeck(library)
-        : _suggestionDeck(library);
+    final upNext = library.upNext;
+    final deck = switch (_mode) {
+      DiscoverMode.fila => _queueDeck(library),
+      DiscoverMode.novos => _suggestionDeck(library),
+      DiscoverMode.proximos => const <_DeckItem>[],
+    };
     final current = deck.isEmpty ? null : deck.first;
-    // Situação e última vez não valem para os jogos do RAWG.
-    final activeFilters = _mode == DiscoverMode.fila
-        ? _filter.labels
-        : _filter.catalogLabels;
+    // O que é da biblioteca não vale para os jogos do RAWG.
+    final activeFilters = switch (_mode) {
+      DiscoverMode.fila => _filter.labels,
+      DiscoverMode.novos => _filter.catalogLabels,
+      DiscoverMode.proximos => const <String>[],
+    };
+    final last = _recommender.varyingFrom;
+    final subtitle = switch (_mode) {
+      DiscoverMode.proximos => 'Os que você escolheu jogar',
+      _ when activeFilters.isNotEmpty => activeFilters.join(' · '),
+      _ when last != null => 'Variando de ${last.name}',
+      _ => 'O que jogar agora?',
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -486,12 +543,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              activeFilters.isEmpty
-                                  ? 'O que jogar agora?'
-                                  : activeFilters.join(' · '),
-                              style: AppText.subtitle,
-                            ),
+                            Text(subtitle, style: AppText.subtitle),
                           ],
                         ),
                       ),
@@ -505,17 +557,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         ),
                         const SizedBox(width: 4),
                       ],
-                      RoundIconButton(
-                        icon: Icons.tune_rounded,
-                        tooltip: activeFilters.isEmpty
-                            ? 'Filtros'
-                            : 'Filtros, ${activeFilters.length} em uso',
-                        onPressed: _chooseFilter,
-                        iconSize: 24,
-                        background: activeFilters.isEmpty
-                            ? Colors.transparent
-                            : AppColors.accentContainer,
-                      ),
+                      if (_mode != DiscoverMode.proximos)
+                        RoundIconButton(
+                          icon: Icons.tune_rounded,
+                          tooltip: activeFilters.isEmpty
+                              ? 'Filtros'
+                              : 'Filtros, ${activeFilters.length} em uso',
+                          onPressed: _chooseFilter,
+                          iconSize: 24,
+                          background: activeFilters.isEmpty
+                              ? Colors.transparent
+                              : AppColors.accentContainer,
+                        ),
                     ],
                   ),
                 ],
@@ -530,20 +583,22 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   for (final mode in DiscoverMode.values)
                     (
                       mode,
-                      mode == DiscoverMode.fila && _filter.started
-                          ? 'Já começados'
-                          : mode.label,
-                      null,
+                      mode.label,
+                      mode == DiscoverMode.proximos && upNext.isNotEmpty
+                          ? upNext.length
+                          : null,
                     ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: current == null ? _buildEmpty() : _buildDeck(deck),
-              ),
+              child: _mode == DiscoverMode.proximos
+                  ? UpNextList(games: upNext, onPlay: _play)
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: current == null ? _buildEmpty() : _buildDeck(deck),
+                    ),
             ),
             if (current != null)
               Padding(
@@ -602,17 +657,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   String _emptyQueueMessage(LibraryController library) {
     if (_filter.labels.isEmpty) {
-      return 'Jogos marcados como Novo aparecem aqui para você decidir o que jogar.';
+      return 'Jogos em Novo, em Rejogar e os sem fim aparecem aqui para você decidir o que jogar.';
     }
     final undated = _filter.countUndated(library.games);
     if (undated > 0) {
       return undated == 1
-          ? '1 jogo já começado não tem registro da última vez. Ele aparece em “Qualquer”.'
-          : '$undated jogos já começados não têm registro da última vez. Eles aparecem em “Qualquer”.';
+          ? '1 jogo não tem registro da última vez. Ele aparece em “Qualquer”.'
+          : '$undated jogos não têm registro da última vez. Eles aparecem em “Qualquer”.';
     }
-    return _filter.started
-        ? 'Aqui aparecem os jogos em Jogando, menos os que você já jogou hoje.'
-        : 'Nenhum jogo da sua fila combina com eles.';
+    return 'Nenhum jogo da sua biblioteca combina com eles.';
   }
 
   Widget _buildEmpty() {
@@ -623,7 +676,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         child: SingleChildScrollView(
           child: EmptyMessage(
             icon: Icons.inbox_outlined,
-            title: filtered ? 'Nada com esses filtros' : 'Sua fila está vazia',
+            title: filtered ? 'Nada com esses filtros' : 'Nada para escolher',
             message: _emptyQueueMessage(LibraryScope.read(context)),
             action: filtered || configured
                 ? OutlinedButton(
@@ -934,12 +987,9 @@ class _MatchView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // O status é o de antes do gesto.
-    final text = switch (item.game?.status) {
-      null => '${item.title} entrou na sua biblioteca como Novo.',
-      GameStatus.jogando => '${item.title} ficou marcado como jogado hoje.',
-      _ => '${item.title} saiu da fila e foi para Jogando.',
-    };
+    final text = item.game == null
+        ? '${item.title} entrou na sua biblioteca como Novo.'
+        : '${item.title} foi para Jogando.';
 
     return SafeArea(
       child: Center(

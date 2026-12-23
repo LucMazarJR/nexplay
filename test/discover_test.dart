@@ -45,14 +45,26 @@ String topCard(LibraryController library) => library.games
 Finder onFrontCard(String text) =>
     find.descendant(of: find.byType(SwipeCard), matching: find.text(text));
 
+Future<void> openUpNext(WidgetTester tester) async {
+  final tab = find.bySemanticsLabel(RegExp('^Próximos'));
+  await tester.ensureVisible(tab);
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+}
+
+Future<void> like(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Quero jogar'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> skip(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Pular'));
   await tester.pumpAndSettle();
 }
 
-/// Um jogo em Jogando; sem [daysAgo], não há registro da última vez.
+/// Um jogo para rejogar; sem [daysAgo], não há registro da última vez.
 Game startedGame(String name, {int? daysAgo}) {
-  final game = testGame(name, status: GameStatus.jogando);
+  final game = testGame(name, status: GameStatus.rejogar);
   if (daysAgo == null) return game;
   return game.copyWith(
     lastPlayedAt: DateTime.now().subtract(Duration(days: daysAgo)),
@@ -63,6 +75,7 @@ Game startedGame(String name, {int? daysAgo}) {
 Future<void> chooseFilters(WidgetTester tester, List<String> options) async {
   await tester.tap(find.byTooltip(RegExp('^Filtros')));
   await tester.pumpAndSettle();
+  await openFilterGroups(tester);
   for (final option in options) {
     final target = find.descendant(
       of: find.byType(BottomSheet),
@@ -111,8 +124,8 @@ void main() {
       final library = await pumpApp(
         tester,
         games: [
-          for (var i = 0; i < 3; i++) testGame('Masmorra $i', genre: 'RPG'),
-          for (var i = 0; i < 20; i++) testGame('Jogo $i'),
+          for (var i = 0; i < 3; i++) testGame('$i masmorra', genre: 'RPG'),
+          for (var i = 0; i < 20; i++) testGame('$i jogo'),
         ],
       );
       await openDiscover(tester);
@@ -123,13 +136,13 @@ void main() {
         await tester.tap(find.byTooltip('Sortear um jogo'));
         await tester.pumpAndSettle();
         expect(topCard(library), isNot(before));
-        expect(topCard(library), startsWith('Masmorra'));
+        expect(topCard(library), endsWith('masmorra'));
       }
       expect(library.signals, isEmpty, reason: 'sortear não é um gesto');
 
       // O sorteado fica na frente mesmo se a biblioteca mudar.
       final drawn = topCard(library);
-      await library.add(testGame('Masmorra 9', genre: 'RPG'));
+      await library.add(testGame('9 masmorra', genre: 'RPG'));
       await tester.pumpAndSettle();
       expect(topCard(library), drawn);
     });
@@ -137,7 +150,7 @@ void main() {
     testWidgets('também sorteia quem já foi pulado', (tester) async {
       final library = await pumpApp(
         tester,
-        games: [testGame('Jogo 1'), testGame('Jogo 2')],
+        games: [testGame('Celeste'), testGame('Hades')],
       );
       await openDiscover(tester);
       final first = topCard(library);
@@ -150,21 +163,24 @@ void main() {
     });
 
     testWidgets('com um jogo só não há o que sortear', (tester) async {
-      await pumpApp(tester, games: [testGame('Jogo 1')]);
+      await pumpApp(tester, games: [testGame('Celeste')]);
       await openDiscover(tester);
       await tester.tap(find.byTooltip('Sortear um jogo'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Jogo 1'), findsOneWidget);
+      expect(find.text('Celeste'), findsOneWidget);
     });
   });
 
   group('filtro', () {
-    test('já começados pelo tempo sem jogar', () {
+    test('só os para rejogar, pelo tempo sem jogar', () {
       final now = DateTime(2026, 12, 23);
       bool matches(LastPlayed lastPlayed, DateTime? played) {
-        final game = testGame('Hades', status: GameStatus.jogando);
-        return DiscoverFilter(started: true, lastPlayed: lastPlayed).matches(
+        final game = testGame('Hades', status: GameStatus.rejogar);
+        return DiscoverFilter(
+          groups: const {DeckGroup.rejogar},
+          lastPlayed: lastPlayed,
+        ).matches(
           played == null ? game : game.copyWith(lastPlayedAt: played),
           now: now,
         );
@@ -233,7 +249,7 @@ void main() {
       expect(find.text('Masmorra'), findsOneWidget);
     });
 
-    testWidgets('retomar um jogo já começado', (tester) async {
+    testWidgets('só os para rejogar, parados há um tempo', (tester) async {
       final library = await pumpApp(
         tester,
         games: [
@@ -244,35 +260,45 @@ void main() {
         ],
       );
       await openDiscover(tester);
-      await chooseFilters(tester, ['Já começados', 'Mais de 1 mês']);
+      await chooseFilters(tester, ['Novos', 'Sem fim']);
+      await chooseFilters(tester, ['Mais de 1 mês']);
       expect(topCard(library), 'Parado');
-      expect(find.text('Você não joga há 3 meses'), findsOneWidget);
+      expect(onFrontCard('Rejogar, você não joga há 3 meses'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Jogar agora'));
-      await tester.pumpAndSettle();
-      expect(find.text('Parado ficou marcado como jogado hoje.'), findsOne);
-      expect(library.byId('parado')!.daysSincePlayed(), 0);
-      expect(library.byId('parado')!.status, GameStatus.jogando);
-
-      await tester.tap(find.text('Continuar descobrindo'));
-      await tester.pumpAndSettle();
+      await like(tester);
+      expect(library.byId('parado')!.upNextAt, isNotNull);
       expect(find.text('Nada com esses filtros'), findsOneWidget);
       expect(
-        find.textContaining('1 jogo já começado não tem registro'),
+        find.textContaining('1 jogo não tem registro da última vez'),
         findsOneWidget,
       );
     });
 
-    testWidgets('já começado sem registro não inventa um tempo', (
-      tester,
-    ) async {
+    testWidgets('sem registro não inventa um tempo', (tester) async {
       await pumpApp(tester, games: [startedGame('Sem Registro')]);
       await openDiscover(tester);
-      await chooseFilters(tester, ['Já começados']);
-      expect(find.text('Sem registro de quando você jogou'), findsOneWidget);
+      expect(
+        find.text('Rejogar, sem registro de quando você jogou'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('jogos novos: gênero vai para o RAWG, situação não aparece', (
+    testWidgets('já tenho ou não tenho', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          testGame('Portal', stores: ['Steam']),
+          testGame('Uncharted', stores: ['PlayStation']),
+        ],
+      );
+      await openDiscover(tester);
+      await chooseFilters(tester, ['Já tenho']);
+      expect(topCard(library), 'Portal');
+      await chooseFilters(tester, ['Não tenho']);
+      expect(topCard(library), 'Uncharted');
+    });
+
+    testWidgets('jogos novos: gênero vai para o RAWG, o resto não aparece', (
       tester,
     ) async {
       final calls = <Uri>[];
@@ -292,7 +318,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Filtros'));
       await tester.pumpAndSettle();
-      expect(find.text('Situação'), findsNothing);
+      expect(find.text('O que entra'), findsNothing);
       await tester.tap(find.text('Aplicar'));
       await tester.pumpAndSettle();
       expect(calls, hasLength(1), reason: 'nada mudou');
@@ -316,16 +342,128 @@ void main() {
             genre: genre,
             platform: 'PlayStation',
             tags: ['História forte', 'Difícil', 'Relaxante'],
-            status: GameStatus.jogando,
+            status: GameStatus.rejogar,
           ),
       ],
     );
     tester.view.physicalSize = const Size(360 * 3, 700 * 3);
     await tester.pumpAndSettle();
     await openDiscover(tester);
-    await chooseFilters(tester, ['Já começados', 'PlayStation', 'Estratégia']);
+    await chooseFilters(tester, ['Já tenho', 'PlayStation', 'Estratégia']);
     expect(find.textContaining('Estratégia'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  group('o que entra no baralho', () {
+    test('novos, para rejogar e sem fim', () {
+      DeckGroup? groupOf(GameStatus status, {bool endless = false}) =>
+          DeckGroup.of(testGame('X', status: status, endless: endless));
+      expect(groupOf(GameStatus.novo), DeckGroup.novos);
+      expect(groupOf(GameStatus.rejogar), DeckGroup.rejogar);
+      expect(groupOf(GameStatus.finalizado), isNull);
+      expect(groupOf(GameStatus.finalizado, endless: true), DeckGroup.semFim);
+      expect(groupOf(GameStatus.jogando), isNull);
+      expect(groupOf(GameStatus.larguei), isNull);
+    });
+
+    testWidgets('o card de rejogar mostra a anotação', (tester) async {
+      await pumpApp(
+        tester,
+        games: [
+          testGame(
+            'Persona 4',
+            status: GameStatus.rejogar,
+          ).copyWith(notes: 'Fazer o final verdadeiro'),
+        ],
+      );
+      await openDiscover(tester);
+      expect(find.text('Falta: Fazer o final verdadeiro'), findsOneWidget);
+    });
+
+    testWidgets('uma franquia ocupa um card só, e pular vale para ela', (
+      tester,
+    ) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          testGame("Assassin's Creed II", releaseYear: 2009),
+          testGame("Assassin's Creed", releaseYear: 2007),
+          testGame("Assassin's Creed: Unity", releaseYear: 2014),
+          testGame('Celeste'),
+        ],
+      );
+      await openDiscover(tester);
+      final seen = {topCard(library)};
+      await skip(tester);
+      seen.add(topCard(library));
+      expect(seen, {"Assassin's Creed", 'Celeste'});
+      await skip(tester);
+      expect(seen, contains(topCard(library)));
+    });
+  });
+
+  group('próximos', () {
+    testWidgets('curtir separa o jogo; jogar pergunta do que estava jogando', (
+      tester,
+    ) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          testGame('Celeste'),
+          testGame('Hades', status: GameStatus.jogando),
+        ],
+      );
+      await openDiscover(tester);
+      await like(tester);
+      expect(library.byId('celeste')!.status, GameStatus.novo);
+      expect(library.upNext.single.name, 'Celeste');
+
+      await openUpNext(tester);
+      await tester.tap(find.byTooltip('Jogar Celeste'));
+      await tester.pumpAndSettle();
+      expect(find.text('E Hades?'), findsOneWidget);
+
+      await tester.tap(find.text('Volto depois'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bora jogar!'), findsOneWidget);
+      expect(library.byId('hades')!.status, GameStatus.rejogar);
+      expect(library.byId('celeste')!.status, GameStatus.jogando);
+      expect(library.byId('celeste')!.daysSincePlayed(), 0);
+      expect(library.upNext, isEmpty);
+    });
+
+    testWidgets('desistir da pergunta não muda nada', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          testGame('Celeste').copyWith(upNextAt: DateTime(2026, 12, 1)),
+          testGame('Hades', status: GameStatus.jogando),
+        ],
+      );
+      await openDiscover(tester);
+      await openUpNext(tester);
+      await tester.tap(find.byTooltip('Jogar Celeste'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(195, 30));
+      await tester.pumpAndSettle();
+      expect(library.byId('hades')!.status, GameStatus.jogando);
+      expect(library.byId('celeste')!.status, GameStatus.novo);
+      expect(library.upNext, hasLength(1));
+    });
+
+    testWidgets('dá para tirar da lista', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [testGame('Celeste').copyWith(upNextAt: DateTime(2026, 12, 1))],
+      );
+      await openDiscover(tester);
+      expect(find.text('Nada para escolher'), findsOneWidget);
+      await openUpNext(tester);
+      await tester.tap(find.byTooltip('Tirar Celeste de Próximos'));
+      await tester.pumpAndSettle();
+      expect(library.upNext, isEmpty);
+      expect(find.text('Nada separado ainda'), findsOneWidget);
+    });
   });
 
   group('ordem da fila', () {
@@ -334,7 +472,7 @@ void main() {
     ) async {
       final library = await pumpApp(
         tester,
-        games: [for (var i = 0; i < 12; i++) testGame('Jogo $i')],
+        games: [for (var i = 0; i < 12; i++) testGame('$i jogo')],
       );
       await openDiscover(tester);
       final top = topCard(library);
@@ -367,7 +505,7 @@ void main() {
     testWidgets('quem foi pulado só volta depois dos outros', (tester) async {
       final library = await pumpApp(
         tester,
-        games: [for (var i = 0; i < 5; i++) testGame('Jogo $i')],
+        games: [for (var i = 0; i < 5; i++) testGame('$i jogo')],
       );
       await openDiscover(tester);
       final round = <String>[];
@@ -397,7 +535,7 @@ void main() {
         tester,
         games: [
           for (var i = 0; i < 750; i++)
-            testGame('Jogo ${i.toString().padLeft(3, '0')}', platform: 'PC'),
+            testGame('${i.toString().padLeft(3, '0')} jogo', platform: 'PC'),
         ],
       );
       await openDiscover(tester);
@@ -473,14 +611,14 @@ void main() {
             return rawgResponse([rawgGame(99, 'Novidade')]);
           }
           return rawgResponse([
-            for (var i = 0; i < 20; i++) rawgGame(i, 'Jogo $i'),
+            for (var i = 0; i < 20; i++) rawgGame(i, '$i jogo'),
           ]);
         }),
       );
       await pumpApp(
         tester,
         catalog: catalog,
-        games: [for (var i = 0; i < 20; i++) testGame('Jogo $i')],
+        games: [for (var i = 0; i < 20; i++) testGame('$i jogo')],
       );
       await openDiscover(tester);
       await tester.tap(find.text('Jogos novos'));
@@ -507,6 +645,9 @@ void main() {
 
       // Ainda carregando sem filtro: escolhe Switch.
       await tester.tap(find.byTooltip('Filtros'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Plataforma'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Switch'));

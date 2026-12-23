@@ -1,18 +1,17 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nexplay/core/app_colors.dart';
-import 'package:nexplay/core/themes.dart';
-import 'package:nexplay/core/widgets/common.dart';
+import 'package:nexplay/core/widgets/filters.dart';
 import 'package:nexplay/features/discover/discover_filter.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
 
-/// Folha de filtros do Descobrir. Fecha devolvendo o [DiscoverFilter]
-/// escolhido, ou nada se a pessoa desistir.
+/// Folha de filtros dos cards. Fecha devolvendo o [DiscoverFilter] escolhido,
+/// ou nada se a pessoa desistir.
 class FilterSheet extends StatefulWidget {
   const FilterSheet({
     super.key,
     required this.initial,
     required this.genres,
     required this.forQueue,
+    this.lastGame,
   });
 
   final DiscoverFilter initial;
@@ -20,209 +19,133 @@ class FilterSheet extends StatefulWidget {
   /// Gêneros que existem na biblioteca.
   final List<String> genres;
 
-  /// Situação e última vez só fazem sentido para jogos da biblioteca.
+  /// O que entra, última vez e "já tem" só fazem sentido para jogos da
+  /// biblioteca.
   final bool forQueue;
+
+  /// O último jogo jogado, para explicar do que o app está variando.
+  final String? lastGame;
 
   @override
   State<FilterSheet> createState() => _FilterSheetState();
 }
 
 class _FilterSheetState extends State<FilterSheet> {
+  late Set<DeckGroup> _groups = widget.initial.groups;
+  late LastPlayed _lastPlayed = widget.initial.lastPlayed;
+  late bool? _owned = widget.initial.owned;
   late String? _platform = widget.initial.platform;
   late String? _genre = widget.initial.genre;
-  late bool _started = widget.initial.started;
-  late LastPlayed _lastPlayed = widget.initial.lastPlayed;
+  late bool _vary = widget.initial.vary;
 
   DiscoverFilter get _filter => DiscoverFilter(
+    groups: _groups,
+    lastPlayed: _lastPlayed,
+    owned: _owned,
     platform: _platform,
     genre: _genre,
-    started: _started,
-    lastPlayed: _lastPlayed,
+    vary: _vary,
   );
+
+  /// Liga ou desliga um grupo. Sem nenhum o baralho ficaria vazio, então o
+  /// último ligado não sai.
+  void _toggleGroup(DeckGroup group) => setState(() {
+    if (!_groups.contains(group)) {
+      _groups = {..._groups, group};
+    } else if (_groups.length > 1) {
+      _groups = _groups.difference({group});
+    }
+  });
 
   /// Limpa o que esta folha mostra.
   void _clear() => setState(() {
     _platform = null;
     _genre = null;
+    _vary = true;
     if (widget.forQueue) {
-      _started = false;
+      _groups = DiscoverFilter.allGroups;
       _lastPlayed = LastPlayed.qualquer;
+      _owned = null;
     }
   });
 
   @override
   Widget build(BuildContext context) {
     final active = widget.forQueue ? _filter.labels : _filter.catalogLabels;
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.forQueue) ...[
-                    _Options<bool>(
-                      title: 'Situação',
-                      options: const [
-                        (false, 'Na fila'),
-                        (true, 'Já começados'),
-                      ],
-                      value: _started,
-                      onChanged: (value) => setState(() => _started = value),
-                    ),
-                    if (_started)
-                      _Options<LastPlayed>(
-                        title: 'Última vez que jogou',
-                        options: [
-                          for (final option in LastPlayed.values)
-                            (option, option.label),
-                        ],
-                        value: _lastPlayed,
-                        onChanged: (value) =>
-                            setState(() => _lastPlayed = value),
-                      ),
-                  ],
-                  _Options<String?>(
-                    title: 'Plataforma',
-                    options: [
-                      (null, 'Todas'),
-                      for (final platform in GameOptions.platforms)
-                        (platform, platform),
-                    ],
-                    value: _platform,
-                    onChanged: (value) => setState(() => _platform = value),
-                  ),
-                  if (widget.genres.isEmpty) ...[
-                    const SectionLabel('Gênero'),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Nenhum jogo da biblioteca tem gênero ainda.',
-                      style: AppText.subtitle,
-                    ),
-                    const SizedBox(height: 20),
-                  ] else
-                    _Options<String?>(
-                      title: 'Gênero',
-                      options: [
-                        (null, 'Todos'),
-                        for (final genre in widget.genres) (genre, genre),
-                      ],
-                      value: _genre,
-                      onChanged: (value) => setState(() => _genre = value),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: active.isEmpty ? null : _clear,
-                  child: const Text('Limpar'),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(_filter),
-                    child: const Text('Aplicar'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    final lastGame = widget.lastGame;
+    return FilterSheetLayout(
+      onClear: active.isEmpty ? null : _clear,
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(_filter),
+        child: const Text('Aplicar'),
       ),
-    );
-  }
-}
-
-/// Um grupo de opções em que só uma fica escolhida.
-class _Options<T> extends StatelessWidget {
-  const _Options({
-    required this.title,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final List<(T, String)> options;
-  final T value;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionLabel(title),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (option, label) in options)
-              _Option(
-                label: label,
-                selected: option == value,
-                onTap: () => onChanged(option),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-      ],
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: Material(
-        color: selected ? AppColors.accentContainer : AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            // widthFactor evita que cada opção ocupe a linha inteira.
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: selected ? AppColors.accentText : AppColors.textSoft,
-                ),
-              ),
-            ),
+        if (widget.forQueue) ...[
+          FilterSegments<DeckGroup>(
+            title: 'O que entra',
+            options: [
+              for (final group in DeckGroup.values) (group, group.label),
+            ],
+            selected: _groups,
+            onTap: _toggleGroup,
+            exclusive: false,
           ),
+          FilterSegments<bool?>(
+            title: 'Você já tem?',
+            options: const [
+              (null, 'Tanto faz'),
+              (true, 'Já tenho'),
+              (false, 'Não tenho'),
+            ],
+            selected: {_owned},
+            onTap: (value) => setState(() => _owned = value),
+          ),
+          if (_filter.onlyStarted)
+            FilterPicker<LastPlayed>(
+              title: 'Última vez que jogou',
+              options: [
+                for (final option in LastPlayed.values.skip(1))
+                  (option, option.label, null),
+              ],
+              selected: {_lastPlayed},
+              // Tocar no que já está escolhido volta para "Qualquer".
+              onTap: (value) => setState(
+                () => _lastPlayed = value == _lastPlayed
+                    ? LastPlayed.qualquer
+                    : value,
+              ),
+              exclusive: true,
+            ),
+        ],
+        FilterPicker<String>(
+          title: 'Plataforma',
+          options: [
+            for (final platform in GameOptions.platforms)
+              (platform, platform, null),
+          ],
+          selected: {?_platform},
+          onTap: (value) =>
+              setState(() => _platform = value == _platform ? null : value),
+          exclusive: true,
         ),
-      ),
+        if (widget.genres.isNotEmpty)
+          FilterPicker<String>(
+            title: 'Gênero',
+            options: [for (final genre in widget.genres) (genre, genre, null)],
+            selected: {?_genre},
+            onTap: (value) =>
+                setState(() => _genre = value == _genre ? null : value),
+            exclusive: true,
+          ),
+        FilterSwitch(
+          title: 'Variar do último jogo',
+          subtitle: lastGame == null
+              ? 'Evita jogos parecidos com o que você acabou de jogar.'
+              : 'Evita jogos parecidos com $lastGame.',
+          value: _vary,
+          onChanged: (value) => setState(() => _vary = value),
+        ),
+      ],
     );
   }
 }
