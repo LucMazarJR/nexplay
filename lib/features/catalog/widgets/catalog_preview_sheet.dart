@@ -84,7 +84,7 @@ class _CatalogPreviewState extends State<_CatalogPreview> {
               child: CoverArt(
                 title: game.name,
                 imageUrl: game.imageUrl,
-                radius: 6,
+                radius: 10,
                 monoSize: 36,
               ),
             ),

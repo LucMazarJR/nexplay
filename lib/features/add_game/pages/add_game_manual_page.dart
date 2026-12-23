@@ -443,7 +443,7 @@ class _OnlineSearchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.accentSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -543,11 +543,11 @@ class _CoverPicker extends StatelessWidget {
                   ],
                 )
               : CustomPaint(
-                  foregroundPainter: const DashedBorderPainter(radius: 8),
+                  foregroundPainter: const DashedBorderPainter(radius: 12),
                   child: Container(
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -604,7 +604,7 @@ class _Dropdown extends StatelessWidget {
             style: TextStyle(color: AppColors.textFaint),
           ),
           dropdownColor: AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
             color: AppColors.textMuted,
@@ -647,7 +647,7 @@ class _TagToggle extends StatelessWidget {
       child: Material(
         color: selected ? AppColors.accentContainer : AppColors.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -693,11 +693,11 @@ class _NewTagButton extends StatelessWidget {
     return Semantics(
       button: true,
       child: CustomPaint(
-        painter: const DashedBorderPainter(radius: 8, strokeWidth: 1),
+        painter: const DashedBorderPainter(radius: 12, strokeWidth: 1),
         child: Material(
           color: Colors.transparent,
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(8)),
+            borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

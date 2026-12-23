@@ -218,7 +218,7 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
                         backgroundColor: AppColors.surface,
                         side: BorderSide.none,
                         shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
                         ),
                       ),
                   ],
@@ -389,7 +389,7 @@ class _QueryBox extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -492,7 +492,7 @@ class _CriterionChip extends StatelessWidget {
       child: Material(
         color: AppColors.surfaceHigh,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -569,7 +569,7 @@ class _ResultTile extends StatelessWidget {
                   title: title,
                   imageUrl: imageUrl,
                   imagePath: imagePath,
-                  radius: 6,
+                  radius: 10,
                   monoSize: 20,
                 ),
               ),

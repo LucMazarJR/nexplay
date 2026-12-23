@@ -117,7 +117,7 @@ class _Placeholder extends StatelessWidget {
         height: 150,
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
     );

@@ -169,7 +169,7 @@ class _Options<T extends Object> extends StatelessWidget {
       selectedColor: AppColors.accentContainer,
       side: BorderSide.none,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
     );
   }

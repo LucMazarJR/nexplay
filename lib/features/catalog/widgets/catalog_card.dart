@@ -26,12 +26,16 @@ class CatalogCard extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: () => showCatalogPreview(context, game),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: CoverArt(title: game.name, imageUrl: game.imageUrl),
+              child: CoverArt(
+                title: game.name,
+                imageUrl: game.imageUrl,
+                radius: 12,
+              ),
             ),
             const SizedBox(height: 8),
             Text(

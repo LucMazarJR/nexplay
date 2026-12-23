@@ -226,7 +226,7 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
                     ),
               contentPadding: const EdgeInsets.symmetric(vertical: 16),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(
                   color: AppColors.accent,
                   width: 1.5,
@@ -415,7 +415,7 @@ class _ResultRow extends StatelessWidget {
       selected: selected,
       child: Material(
         color: selected ? AppColors.accentSurface : Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -429,7 +429,7 @@ class _ResultRow extends StatelessWidget {
                   child: CoverArt(
                     title: game.name,
                     imageUrl: game.imageUrl,
-                    radius: 6,
+                    radius: 10,
                     monoSize: 20,
                   ),
                 ),
@@ -563,7 +563,7 @@ class _SelectedPanel extends StatelessWidget {
                   child: CoverArt(
                     title: game.name,
                     imageUrl: game.imageUrl,
-                    radius: 6,
+                    radius: 10,
                     monoSize: 26,
                   ),
                 ),
@@ -637,7 +637,7 @@ class _SelectedPanel extends StatelessWidget {
                             : AppColors.border,
                       ),
                       shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
                       ),
                     ),
                 ],
