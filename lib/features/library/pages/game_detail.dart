@@ -119,7 +119,7 @@ class _GameDetailPageState extends State<GameDetailPage> {
     }
 
     final padding = MediaQuery.paddingOf(context);
-    final heroHeight = 210 + padding.top;
+    final heroHeight = 170 + padding.top;
     final subtitle = [
       game.developer,
       game.releaseYear?.toString(),
@@ -150,9 +150,8 @@ class _GameDetailPageState extends State<GameDetailPage> {
                             style: const TextStyle(
                               fontFamily: AppTheme.displayFont,
                               fontWeight: FontWeight.w700,
-                              fontSize: 26,
-                              height: 1.1,
-                              letterSpacing: -0.3,
+                              fontSize: 30,
+                              height: 1.05,
                             ),
                           ),
                         ),
@@ -177,21 +176,14 @@ class _GameDetailPageState extends State<GameDetailPage> {
               height: 144,
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppColors.background, width: 3),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x80000000),
-                      blurRadius: 28,
-                      offset: Offset(0, 12),
-                    ),
-                  ],
                 ),
                 child: CoverArt(
                   title: game.name,
                   imageUrl: game.coverUrl,
                   imagePath: game.coverPath,
-                  radius: 11,
+                  radius: 5,
                   monoSize: 42,
                 ),
               ),
@@ -265,27 +257,12 @@ class _GameDetailPageState extends State<GameDetailPage> {
           ),
         ],
         const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: _InfoTile(
-                label: 'Plataforma',
-                value: game.displayPlatform ?? '—',
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _InfoTile(label: 'Gênero', value: game.genre ?? '—'),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _InfoTile(
-                label: 'Adicionado',
-                value: formatShortDate(game.addedAt),
-              ),
-            ),
-          ],
+        _InfoRow(
+          'Plataforma',
+          game.displayPlatform ?? game.platforms.join(', '),
         ),
+        _InfoRow('Gênero', game.genre ?? ''),
+        _InfoRow('Adicionado', formatShortDate(game.addedAt)),
         if (game.tags.isNotEmpty) ...[
           const SizedBox(height: 24),
           const SectionLabel('Tags'),
@@ -342,18 +319,6 @@ class _GameDetailPageState extends State<GameDetailPage> {
               horizontal: 16,
               vertical: 14,
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
-            ),
           ),
         ),
       ],
@@ -405,18 +370,6 @@ class _Hero extends StatelessWidget {
         child: Stack(
           children: [
             Positioned(
-              right: -60,
-              top: -90,
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color(0x0FFFFFFF),
-                ),
-              ),
-            ),
-            Positioned(
               right: 14,
               bottom: -40,
               child: ExcludeSemantics(
@@ -427,7 +380,6 @@ class _Hero extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontSize: 170,
                     height: 1,
-                    letterSpacing: -6,
                     color: colors.foreground.withValues(alpha: 0.2),
                   ),
                 ),
@@ -450,37 +402,40 @@ class _MoreButton extends StatelessWidget {
     return Material(
       color: const Color(0x990F1014),
       shape: const CircleBorder(),
-      child: PopupMenuButton<String>(
-        tooltip: 'Mais opções',
-        icon: const Icon(
-          Icons.more_vert_rounded,
-          size: 20,
-          color: AppColors.text,
-        ),
-        onSelected: (value) {
-          if (value == 'remove') onRemove();
-        },
-        itemBuilder: (context) => const [
-          PopupMenuItem(
-            value: 'remove',
-            child: Row(
-              children: [
-                Icon(
-                  Icons.delete_outline_rounded,
-                  size: 20,
-                  color: AppColors.danger,
-                ),
-                SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    'Remover da biblioteca',
-                    style: TextStyle(color: AppColors.danger),
-                  ),
-                ),
-              ],
-            ),
+      child: SizedBox.square(
+        dimension: 44,
+        child: PopupMenuButton<String>(
+          tooltip: 'Mais opções',
+          icon: const Icon(
+            Icons.more_vert_rounded,
+            size: 20,
+            color: AppColors.text,
           ),
-        ],
+          onSelected: (value) {
+            if (value == 'remove') onRemove();
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(
+              value: 'remove',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.delete_outline_rounded,
+                    size: 20,
+                    color: AppColors.danger,
+                  ),
+                  SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      'Remover da biblioteca',
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -494,77 +449,72 @@ class _RatingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SurfaceBox(
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionLabel(
-            'Sua nota',
-            trailing: Text(
-              rating > 0 ? '$rating de 5' : 'Toque para avaliar',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.star,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionLabel(
+          'Sua nota',
+          trailing: Text(
+            rating > 0 ? '$rating de 5' : 'Toque para avaliar',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.star,
             ),
           ),
-          const SizedBox(height: 8),
-          Transform.translate(
-            offset: const Offset(-6, 0),
-            child: Row(
-              children: [
-                for (var n = 1; n <= 5; n++)
-                  IconButton(
-                    tooltip: 'Nota $n de 5',
-                    onPressed: () => onRate(n),
-                    constraints: const BoxConstraints.tightFor(
-                      width: 48,
-                      height: 48,
-                    ),
-                    icon: Icon(
-                      n <= rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 32,
-                      color: n <= rating ? AppColors.star : AppColors.starOff,
-                    ),
+        ),
+        const SizedBox(height: 8),
+        Transform.translate(
+          offset: const Offset(-6, 0),
+          child: Row(
+            children: [
+              for (var n = 1; n <= 5; n++)
+                IconButton(
+                  tooltip: 'Nota $n de 5',
+                  onPressed: () => onRate(n),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
                   ),
-              ],
-            ),
+                  icon: Icon(
+                    n <= rating
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 32,
+                    color: n <= rating ? AppColors.star : AppColors.starOff,
+                  ),
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _InfoTile extends StatelessWidget {
-  const _InfoTile({required this.label, required this.value});
+/// "Plataforma      PC". Some quando não há valor.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value);
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return SurfaceBox(
-      radius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      child: Column(
+    if (value.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          SizedBox(
+            width: 112,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 15, color: AppColors.textMuted),
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-          ),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 15))),
         ],
       ),
     );

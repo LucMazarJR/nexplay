@@ -116,10 +116,10 @@ class _GameLibraryState extends State<GameLibrary> {
     final games = _visibleGames(all);
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: () => openAddGame(context),
-        icon: const Icon(Icons.add_rounded, size: 24),
-        label: const Text('Adicionar'),
+        tooltip: 'Adicionar',
+        child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: SafeArea(
         bottom: false,
@@ -158,11 +158,11 @@ class _GameLibraryState extends State<GameLibrary> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 220,
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 140,
                     mainAxisSpacing: 20,
-                    crossAxisSpacing: 14,
-                    mainAxisExtent: gameCardHeight,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: gameCardHeight(context),
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => GameCard(
@@ -214,9 +214,8 @@ class _GameLibraryState extends State<GameLibrary> {
                   icon: Icons.sort_rounded,
                   tooltip: 'Ordenar',
                   onPressed: total == 0 ? null : _chooseSort,
-                  background: AppColors.surface,
-                  borderColor: AppColors.border,
-                  radius: 14,
+                  background: Colors.transparent,
+                  iconSize: 24,
                 ),
               ],
             ),
@@ -254,101 +253,17 @@ class _GameLibraryState extends State<GameLibrary> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                _FilterChip(
-                  label: 'Todos',
-                  count: total,
-                  selected: _filter == null,
-                  onTap: () => setState(() => _filter = null),
-                ),
-                for (final status in GameStatus.values) ...[
-                  const SizedBox(width: 8),
-                  _FilterChip(
-                    label: status.label,
-                    count: library.countByStatus(status),
-                    dotColor: status.color,
-                    selected: _filter == status,
-                    onTap: () => setState(() => _filter = status),
-                  ),
-                ],
-              ],
-            ),
+          const SizedBox(height: 8),
+          TextTabs<GameStatus?>(
+            value: _filter,
+            onChanged: (status) => setState(() => _filter = status),
+            options: [
+              (null, 'Todos', total),
+              for (final status in GameStatus.values)
+                (status, status.label, library.countByStatus(status)),
+            ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-    this.dotColor,
-  });
-
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-  final Color? dotColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onAccent : AppColors.textSoft;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label, $count',
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? AppColors.accent : AppColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? AppColors.accent : AppColors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dotColor != null) ...[
-                  Dot(selected ? AppColors.onAccent : dotColor!),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: fg.withValues(alpha: 0.72),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

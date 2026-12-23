@@ -27,8 +27,7 @@ class StatusSelector extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           children: [
@@ -70,9 +69,9 @@ class _Segment extends StatelessWidget {
       selected: selected,
       child: Material(
         color: selected ? status.tint : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
             height: 44,
