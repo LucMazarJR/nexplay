@@ -339,7 +339,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -370,21 +370,28 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         icon: Icons.tune_rounded,
                         tooltip: 'Filtros',
                         onPressed: _chooseFilter,
+                        iconSize: 24,
                         background: _platform == null
-                            ? AppColors.surface
+                            ? Colors.transparent
                             : AppColors.accentContainer,
-                        borderColor: _platform == null
-                            ? AppColors.border
-                            : AppColors.accentBorderStrong,
-                        radius: 14,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  _ModeToggle(mode: _mode, onChanged: _setMode),
                 ],
               ),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextTabs<DiscoverMode>(
+                value: _mode,
+                onChanged: _setMode,
+                options: [
+                  for (final mode in DiscoverMode.values)
+                    (mode, mode.label, null),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -494,7 +501,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         child: EmptyMessage(
           icon: _suggestionsError != null
               ? Icons.wifi_off_rounded
-              : Icons.auto_awesome_outlined,
+              : Icons.videogame_asset_outlined,
           title: _suggestionsError != null
               ? 'Não deu para carregar'
               : 'Acabaram as sugestões',
@@ -507,63 +514,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
             child: const Text('Tentar de novo'),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({required this.mode, required this.onChanged});
-
-  final DiscoverMode mode;
-  final ValueChanged<DiscoverMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          for (final (index, option) in DiscoverMode.values.indexed) ...[
-            if (index > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: option == mode,
-                child: Material(
-                  color: option == mode
-                      ? AppColors.accentContainer
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => onChanged(option),
-                    child: SizedBox(
-                      height: 44,
-                      child: Center(
-                        child: Text(
-                          option.label,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: option == mode
-                                ? AppColors.accentText
-                                : AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -583,7 +533,7 @@ class _BackCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: coverColorsFor(item.title).background,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
@@ -599,18 +549,9 @@ class _DeckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x80000000),
-            blurRadius: 40,
-            offset: Offset(0, 18),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -625,34 +566,21 @@ class _DeckCard extends StatelessWidget {
               ),
             ),
             Container(
-              color: AppColors.navBar,
+              color: AppColors.surface,
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 15,
-                        color: AppColors.accentText,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          item.why,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accentText,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    item.why,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textMuted,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(
                     item.title,
                     maxLines: 2,
@@ -660,9 +588,8 @@ class _DeckCard extends StatelessWidget {
                     style: const TextStyle(
                       fontFamily: AppTheme.displayFont,
                       fontWeight: FontWeight.w700,
-                      fontSize: 28,
+                      fontSize: 32,
                       height: 1.05,
-                      letterSpacing: -0.4,
                     ),
                   ),
                   if (item.meta.isNotEmpty) ...[
@@ -676,14 +603,15 @@ class _DeckCard extends StatelessWidget {
                     ),
                   ],
                   if (item.tags.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final tag in item.tags.take(3))
-                          TagPill(tag, height: 28, fontSize: 12.5),
-                      ],
+                    const SizedBox(height: 2),
+                    Text(
+                      item.tags.take(3).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ],
@@ -745,7 +673,6 @@ class _ActionRow extends StatelessWidget {
             onPressed: onSkip,
             size: 64,
             background: AppColors.surface,
-            borderColor: AppColors.borderStrong,
           ),
           'Pular',
         ),
@@ -759,24 +686,13 @@ class _ActionRow extends StatelessWidget {
               onPressed: onDetails,
               size: 52,
               background: AppColors.surface,
-              borderColor: AppColors.borderStrong,
             ),
             'Detalhes',
           ),
         ),
         const SizedBox(width: 30),
         labeled(
-          Container(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x4D9B8CFF),
-                  blurRadius: 22,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
+          SizedBox(
             child: Semantics(
               button: true,
               child: Tooltip(
@@ -837,7 +753,7 @@ class _MatchView extends StatelessWidget {
                     title: item.title,
                     imageUrl: item.imageUrl,
                     imagePath: item.imagePath,
-                    radius: 20,
+                    radius: 6,
                     monoSize: 52,
                   ),
                 ),
@@ -847,8 +763,7 @@ class _MatchView extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: AppTheme.displayFont,
                     fontWeight: FontWeight.w700,
-                    fontSize: 34,
-                    letterSpacing: -0.5,
+                    fontSize: 38,
                   ),
                 ),
                 const SizedBox(height: 18),
