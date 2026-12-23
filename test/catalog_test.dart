@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -134,6 +135,97 @@ void main() {
       expect(params['dates'], '2026-10-24,2026-12-23');
       expect(params['ordering'], '-added');
       expect(params['page'], '2');
+    });
+  });
+
+  group('filtros na tela Adicionar', () {
+    Future<void> searchFor(WidgetTester tester, String text) async {
+      await tester.tap(find.byTooltip('Adicionar'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+    }
+
+    Future<void> choose(WidgetTester tester, List<String> options) async {
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      for (final option in options) {
+        await tester.ensureVisible(find.text(option));
+        await tester.tap(find.text(option));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Ver jogos'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('aplica, mostra o que está ativo e limpa', (tester) async {
+      final calls = <Uri>[];
+      await pumpApp(
+        tester,
+        catalog: fakeRawg(calls, (_) async => jsonResponse({'results': []})),
+      );
+      await searchFor(tester, 'celeste');
+      await choose(tester, ['Xbox', 'Antes de 2010', 'RPG']);
+
+      expect(calls, hasLength(2));
+      final params = calls.last.queryParameters;
+      expect(params['search'], 'celeste');
+      expect(params['parent_platforms'], '3');
+      expect(params['genres'], 'role-playing-games-rpg');
+      expect(params['dates'], '1950-01-01,2009-12-31');
+      expect(find.text('Xbox · RPG · Antes de 2010'), findsOneWidget);
+      expect(find.byTooltip('Filtros (em uso)'), findsOneWidget);
+
+      await tester.tap(find.text('Limpar filtros'));
+      await tester.pumpAndSettle();
+      expect(calls.last.queryParameters, isNot(contains('genres')));
+      expect(find.byTooltip('Filtros'), findsOneWidget);
+    });
+
+    testWidgets('resposta antiga não aparece depois de trocar o filtro', (
+      tester,
+    ) async {
+      final semFiltro = Completer<http.Response>();
+      final comFiltro = Completer<http.Response>();
+      await pumpApp(
+        tester,
+        catalog: fakeRawg(
+          [],
+          (params) => params.containsKey('genres')
+              ? comFiltro.future
+              : semFiltro.future,
+        ),
+      );
+      await searchFor(tester, 'celeste');
+      // O carregando da busca nunca para, então nada de pumpAndSettle aqui.
+      Future<void> settle() => tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pump();
+      await settle();
+      await tester.ensureVisible(find.text('RPG'));
+      await tester.tap(find.text('RPG'));
+      await tester.tap(find.text('Ver jogos'));
+      await tester.pump();
+      await settle();
+
+      semFiltro.complete(
+        jsonResponse({
+          'results': [rawgGame(1, 'Resultado antigo')],
+        }),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Resultado antigo'), findsNothing);
+
+      comFiltro.complete(
+        jsonResponse({
+          'results': [rawgGame(2, 'Resultado novo')],
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Resultado antigo'), findsNothing);
+      expect(find.text('Resultado novo'), findsWidgets);
     });
   });
 

@@ -8,7 +8,9 @@ import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/add_game/pages/add_game_manual_page.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
+import 'package:nexplay/features/catalog/widgets/catalog_filter_widgets.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/status_selector.dart';
@@ -31,6 +33,7 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
   /// Cada busca ganha um número; respostas de buscas antigas são ignoradas.
   int _requestId = 0;
 
+  CatalogFilters _filters = const CatalogFilters();
   List<CatalogGame> _results = [];
   bool _loading = false;
   String? _error;
@@ -67,6 +70,7 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
   }
 
   Future<void> _search(String query) async {
+    _debounce?.cancel();
     final client = CatalogScope.of(context);
     final text = query.trim();
     final id = ++_requestId;
@@ -85,7 +89,7 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
       _error = null;
     });
     try {
-      final results = await client.search(text);
+      final results = await client.search(text, filters: _filters);
       if (!mounted || id != _requestId) return;
       setState(() {
         _results = results;
@@ -96,10 +100,29 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
     } on RawgException catch (e) {
       if (!mounted || id != _requestId) return;
       setState(() {
+        _results = [];
+        _selected = null;
         _loading = false;
         _error = e.message;
       });
     }
+  }
+
+  Future<void> _chooseFilters() async {
+    _focusNode.unfocus();
+    final picked = await showCatalogFilters(context, _filters);
+    if (picked != null && mounted) _applyFilters(picked);
+  }
+
+  void _applyFilters(CatalogFilters filters) {
+    if (filters == _filters) return;
+    // Os resultados na tela são do filtro anterior: some com eles já.
+    setState(() {
+      _filters = filters;
+      _results = [];
+      _selected = null;
+    });
+    _search(_queryController.text);
   }
 
   void _select(int index) {
@@ -174,7 +197,7 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
         titleSpacing: 0,
         toolbarHeight: 76,
         title: Padding(
-          padding: const EdgeInsets.only(right: 16),
+          padding: EdgeInsets.only(right: configured ? 4 : 16),
           child: TextField(
             controller: _queryController,
             focusNode: _focusNode,
@@ -212,9 +235,24 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
             ),
           ),
         ),
+        actions: [
+          if (configured)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: CatalogFilterButton(
+                active: !_filters.isEmpty,
+                onPressed: _chooseFilters,
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
+          if (!_filters.isEmpty)
+            ActiveFiltersBar(
+              filters: _filters,
+              onClear: () => _applyFilters(const CatalogFilters()),
+            ),
           Expanded(
             child: configured ? _buildResults(library) : _buildNotConfigured(),
           ),
@@ -331,11 +369,13 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
           ),
         ),
         if (_results.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Text(
-              'Nenhum jogo encontrado com esse nome.',
-              style: TextStyle(fontSize: 14.5, color: AppColors.textBody),
+              _filters.isEmpty
+                  ? 'Nenhum jogo encontrado com esse nome.'
+                  : 'Nenhum jogo encontrado com esse nome e esses filtros.',
+              style: const TextStyle(fontSize: 14.5, color: AppColors.textBody),
             ),
           ),
         for (final (index, game) in _results.indexed)
