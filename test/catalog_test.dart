@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/library/models/game.dart';
 
 import 'helpers.dart';
@@ -33,6 +34,7 @@ RawgClient fakeRawg(
 ) {
   return RawgClient(
     apiKey: 'teste',
+    now: () => DateTime(2026, 12, 23),
     httpClient: MockClient((request) async {
       if (request.url.path != '/api/games') {
         return jsonResponse({'description_raw': 'Uma descrição.'});
@@ -65,6 +67,73 @@ void main() {
         cover('https://media.rawg.io/media/screenshots/a.jpg'),
         'https://media.rawg.io/media/screenshots/a.jpg',
       );
+    });
+  });
+
+  group('filtros', () {
+    test('época vira intervalo de datas', () {
+      final today = DateTime(2026, 3, 1, 22, 30);
+      expect(ReleasePeriod.ultimos60Dias.dates(today), '2025-12-31,2026-03-01');
+      expect(
+        ReleasePeriod.ultimos12Meses.dates(today),
+        '2025-03-01,2026-03-01',
+      );
+      expect(ReleasePeriod.ultimos5Anos.dates(today), '2021-03-01,2026-03-01');
+      expect(ReleasePeriod.antesDe2010.dates(today), '1950-01-01,2009-12-31');
+    });
+
+    test('vão junto com o texto da busca', () async {
+      final calls = <Uri>[];
+      final client = fakeRawg(calls, (_) async => jsonResponse({}));
+      await client.search(
+        'celeste',
+        filters: const CatalogFilters(
+          platform: 'Nintendo',
+          genre: 'Aventura',
+          period: ReleasePeriod.antesDe2010,
+        ),
+      );
+      final params = calls.single.queryParameters;
+      expect(params['search'], 'celeste');
+      expect(params['parent_platforms'], '7');
+      expect(params['genres'], 'adventure');
+      expect(params['dates'], '1950-01-01,2009-12-31');
+      // A API ordena por relevância quando não pedimos outra ordem.
+      expect(params, isNot(contains('ordering')));
+    });
+
+    test('sem filtro não manda parâmetro extra', () async {
+      final calls = <Uri>[];
+      final client = fakeRawg(calls, (_) async => jsonResponse({}));
+      await client.search('celeste');
+      expect(
+        calls.single.queryParameters.keys,
+        unorderedEquals(['search', 'search_precise', 'page_size', 'key']),
+      );
+    });
+
+    test('populares: descarta jogo sem capa e sabe se tem mais', () async {
+      final calls = <Uri>[];
+      final client = fakeRawg(
+        calls,
+        (_) async => jsonResponse({
+          'next': 'https://api.rawg.io/api/games?page=3',
+          'results': [
+            rawgGame(1, 'Com capa'),
+            rawgGame(2, 'Sem capa')..remove('background_image'),
+          ],
+        }),
+      );
+      final page = await client.popular(
+        const CatalogFilters(period: ReleasePeriod.ultimos60Dias),
+        page: 2,
+      );
+      expect(page.games.map((g) => g.name), ['Com capa']);
+      expect(page.hasMore, isTrue);
+      final params = calls.single.queryParameters;
+      expect(params['dates'], '2026-10-24,2026-12-23');
+      expect(params['ordering'], '-added');
+      expect(params['page'], '2');
     });
   });
 

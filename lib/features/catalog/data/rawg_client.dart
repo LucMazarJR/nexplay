@@ -5,7 +5,11 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
+import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
+
+/// Uma página de resultados; [hasMore] diz se existe a próxima.
+typedef CatalogPage = ({List<CatalogGame> games, bool hasMore});
 
 class RawgException implements Exception {
   const RawgException(this.message);
@@ -21,13 +25,20 @@ class RawgException implements Exception {
 /// A chave é passada na hora de rodar o app:
 /// `flutter run --dart-define=RAWG_API_KEY=sua_chave`
 class RawgClient {
-  RawgClient({required this.apiKey, http.Client? httpClient})
-    : _httpOverride = httpClient;
+  RawgClient({
+    required this.apiKey,
+    http.Client? httpClient,
+    this.now = DateTime.now,
+  }) : _httpOverride = httpClient;
 
   factory RawgClient.fromEnvironment() =>
       RawgClient(apiKey: const String.fromEnvironment('RAWG_API_KEY'));
 
   final String apiKey;
+
+  /// Data atual, usada nos filtros por época. Os testes passam uma data fixa.
+  final DateTime Function() now;
+
   final http.Client? _httpOverride;
 
   // Criado só quando a primeira requisição acontece.
@@ -39,15 +50,52 @@ class RawgClient {
   bool get isConfigured => apiKey.trim().isNotEmpty;
 
   /// Busca jogos pelo nome.
-  Future<List<CatalogGame>> search(String query, {int pageSize = 12}) async {
+  Future<List<CatalogGame>> search(
+    String query, {
+    CatalogFilters filters = const CatalogFilters(),
+    int pageSize = 12,
+  }) async {
     final text = query.trim();
     if (text.isEmpty) return [];
     final json = await _get('/api/games', {
       'search': text,
       'search_precise': 'true',
       'page_size': '$pageSize',
+      ..._filterParams(filters),
     });
     return _parseList(json);
+  }
+
+  /// Uma página dos jogos mais populares que atendem aos filtros.
+  ///
+  /// A ordem é por quantas pessoas adicionaram o jogo no RAWG: ordenar por
+  /// data traria muito jogo desconhecido. Os que não têm capa ficam de fora.
+  Future<CatalogPage> popular(
+    CatalogFilters filters, {
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final json = await _get('/api/games', {
+      'ordering': '-added',
+      'page_size': '$pageSize',
+      'page': '$page',
+      ..._filterParams(filters),
+    });
+    return (
+      games: _parseList(json).where((g) => g.imageUrl != null).toList(),
+      hasMore: json['next'] != null,
+    );
+  }
+
+  Map<String, String> _filterParams(CatalogFilters filters) {
+    final platformId = RawgMappings.platformIds[filters.platform];
+    final genre = filters.genre;
+    final genreSlug = genre == null ? null : RawgMappings.genreSlugFor(genre);
+    return {
+      'parent_platforms': ?platformId,
+      'genres': ?genreSlug,
+      'dates': ?filters.period?.dates(now()),
+    };
   }
 
   /// Lista jogos com filtros (usado no Descobrir e na Busca).
