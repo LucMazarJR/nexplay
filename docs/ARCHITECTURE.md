@@ -15,13 +15,13 @@ lib/
 │   ├── themes.dart               # ThemeData do app e estilos de texto (AppText)
 │   ├── formatters.dart           # Datas em português ("12 set.", "há 3 semanas")
 │   └── widgets/
-│       ├── common.dart           # Peças pequenas: SectionLabel, TagPill, RoundIconButton...
+│       ├── common.dart           # Peças pequenas: SectionLabel, TextTabs, RoundIconButton...
 │       └── cover_art.dart        # Capa do jogo (imagem ou capa gerada com as iniciais)
 └── features/
     ├── home/home_shell.dart      # Barra de navegação com as 3 abas
     ├── library/                  # Biblioteca: o centro do app
     │   ├── models/               # Game, GameStatus, SwipeSignal e opções dos formulários
-    │   ├── data/game_store.dart  # Onde os jogos são salvos (SharedPreferences)
+    │   ├── data/                 # GameStore (onde os jogos são salvos) e a carga inicial (seed)
     │   ├── state/                # LibraryController + LibraryScope
     │   ├── pages/                # Grade da biblioteca e detalhe do jogo
     │   └── widgets/              # Card da grade e seletor de status
@@ -60,6 +60,28 @@ testes é usado o `MemoryGameStore`, que guarda tudo em memória.
 Capas escolhidas da galeria são copiadas para a pasta de documentos do app (`covers/`) e o
 caminho fica salvo no jogo (`coverPath`). Capas do RAWG ficam como URL (`coverUrl`).
 
+## Carga inicial (seed)
+
+A lista de jogos que já existia numa planilha entra no app em dois passos:
+
+1. `tool/build_seed.py` lê a planilha, limpa os nomes, junta os repetidos, procura cada jogo no
+   RAWG (se houver chave) e gera `assets/seed/library.json`.
+2. Com `--dart-define=SEED_LIBRARY=true`, `main.dart` chama `applySeed` antes de abrir o app.
+
+Numa biblioteca vazia, o seed é importado inteiro. Se ela já tiver jogos, ele só completa os que
+ainda não têm dados do RAWG e não desfaz nada que foi alterado no app. O `library.json` fica fora
+do git, porque é a lista pessoal de quem usa.
+
+## Visual
+
+A ideia é uma estante: o fundo é neutro e a cor vem das capas. Para uma tela nova combinar com as
+outras:
+
+- Superfícies lisas, sem borda, sombra ou gradiente, com cantos de 6 a 10.
+- O laranja (`AppColors.accent`) fica para a ação principal e o item selecionado.
+- Para alternar entre listas, use `TextTabs` em vez de uma fileira de botões.
+- Cores e estilos de texto saem de `AppColors` e `AppText`, nunca escritos direto na tela.
+
 ## RAWG
 
 - A chave vem de `--dart-define=RAWG_API_KEY=...` (veja o README). Sem ela,
@@ -84,4 +106,6 @@ de linguagem mantendo o mesmo formato de saída (`List<Criterion>`).
   (com `MockClient`, sem internet).
 - `test/widget_test.dart`: fluxos das telas (adicionar, filtrar, finalizar e dar nota,
   remover, Descobrir, Buscar e adicionar pela busca online com o RAWG simulado).
+- `test/library_seed_test.dart`: importação da carga inicial.
+- `test/regression_test.dart`: erros que já aconteceram e não podem voltar.
 - `test/helpers.dart`: monta o app em tamanho de celular com uma biblioteca em memória.
