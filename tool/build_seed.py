@@ -30,18 +30,19 @@ NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 STATUS = {"Sim": "finalizado", "Quase": "continuar", "SF": "finalizado", "Não": "novo"}
 PROGRESS = ["novo", "continuar", "finalizado"]
-STORES = {"Epic Games": "Epic", "PS": "PlayStation", "PS4": "PlayStation"}
+STORES = {"Steam": "Steam", "GOG": "GOG", "Prime": "Prime", "Epic": "Epic",
+          "Epic Games": "Epic", "PS": "PlayStation", "PS4": "PlayStation"}
 MIN_SCORE = 0.86
 
 # Opcional e fora do git, para o que o RAWG não acha do jeito que foi escrito:
 #   "nomes": {"nome na planilha": "nome certo"}
 #   "rawg": {"nome certo": "nome no RAWG"}  (null = não está lá)
-#   "parei": {"nome certo": "o que falta"}  (jogado agora há pouco)
+#   "jogando": {"nome certo": "anotação"}
 FIXES_FILE = ROOT / "tool/seed_fixes.json"
 FIXES = json.loads(FIXES_FILE.read_text("utf-8")) if FIXES_FILE.exists() else {}
 NAMES = FIXES.get("nomes", {})
 RAWG_NAMES = FIXES.get("rawg", {})
-PAUSED = FIXES.get("parei", {})
+PLAYING = FIXES.get("jogando", {})
 
 
 def read_rows(path):
@@ -78,8 +79,9 @@ def platforms_for(where):
 
 
 def stores_for(where):
-    parts = [p.strip() for p in where.split("/") if p.strip()]
-    return list(dict.fromkeys(STORES.get(p, p) for p in parts))
+    """Só as lojas. Qualquer outra coisa quer dizer que ainda não tem o jogo."""
+    parts = [p.strip() for p in where.split("/")]
+    return list(dict.fromkeys(STORES[p] for p in parts if p in STORES))
 
 
 def read_games(path):
@@ -255,16 +257,16 @@ def main():
             # Nome corrigido à mão fica; os outros usam a grafia do RAWG.
             if game["name"] in NAMES.values():
                 data = {**data, "name": game["name"]}
-        paused = PAUSED.get(game["name"])
+        playing = PLAYING.get(game["name"])
         output.append({
             "id": "seed-" + key(game["name"]).replace(" ", "-"),
             "name": game["name"],
-            "status": "continuar" if paused else game["status"],
-            "recent": bool(paused),
+            "status": "jogando" if playing else game["status"],
+            "recent": bool(playing),
             "endless": game["endless"],
             "platforms": platforms_for(game["where"]),
             "stores": stores_for(game["where"]),
-            "notes": paused or game["todo"],
+            "notes": playing or game["todo"],
             "rawg": data,
         })
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

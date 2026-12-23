@@ -22,51 +22,11 @@ Future<void> applySeed(GameStore store, String json, {DateTime? now}) async {
   var changed = false;
   final updated = current.map((game) {
     final fresh = byId[game.id];
-    if (fresh == null) return game;
-    final complete = _upgradeNotes(
-      game.rawgId == null && fresh.rawgId != null
-          ? _withRawgData(game, fresh)
-          : game,
-      fresh,
-    );
-    changed = changed || !identical(complete, game);
-    return complete;
+    if (fresh?.rawgId == null || game.rawgId != null) return game;
+    changed = true;
+    return _withRawgData(game, fresh!);
   }).toList();
   if (changed) await store.saveGames(updated);
-}
-
-/// A primeira versão do seed guardava nas anotações o que hoje tem campo
-/// próprio ("Onde: Steam", "Jogo sem fim") e punha em Jogando tudo o que tinha
-/// sido começado. A linha "Onde:" mostra que o jogo ainda está assim.
-Game _upgradeNotes(Game game, Game fresh) {
-  final lines = game.notes.split('\n');
-  if (!lines.any((line) => line.startsWith('Onde: '))) return game;
-
-  // O seed só tem data no que a pessoa acabou de jogar, e a planilha ainda não
-  // sabia disso.
-  final recent = fresh.lastPlayedAt != null;
-  final imported = switch (fresh.status) {
-    _ when recent => GameStatus.novo,
-    GameStatus.continuar => GameStatus.jogando,
-    GameStatus.finalizado when fresh.endless => GameStatus.jogando,
-    _ => fresh.status,
-  };
-  // Com outro status, ou com data, é porque a pessoa já mexeu nele.
-  final untouched = game.status == imported && game.lastPlayedAt == null;
-  final notes = [
-    for (final line in lines)
-      if (!line.startsWith('Onde: ') && line != 'Jogo sem fim')
-        line.startsWith('Falta: ') ? line.substring(7) : line,
-  ].join('\n');
-  return game.copyWith(
-    addedAt: _shuffledMoment(game.id, game.addedAt),
-    status: untouched ? fresh.status : null,
-    lastPlayedAt: game.lastPlayedAt ?? fresh.lastPlayedAt,
-    endless: fresh.endless,
-    stores: fresh.stores,
-    tags: {...fresh.tags, ...game.tags}.toList(),
-    notes: notes.isEmpty ? fresh.notes : notes,
-  );
 }
 
 List<Game> parseSeed(String json, {DateTime? now}) {

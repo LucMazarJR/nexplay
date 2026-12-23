@@ -96,7 +96,7 @@ class Game {
   /// Última vez que a pessoa jogou. Nulo quando ela nunca registrou.
   final DateTime? lastPlayedAt;
 
-  /// Onde a pessoa tem o jogo, ou onde consegue ("Steam", "Pirata"...).
+  /// Onde a pessoa tem o jogo ("Steam", "GOG"...). Vazio se ainda não tem.
   final List<String> stores;
 
   /// Jogo sem final (Minecraft, The Sims). Fica em Finalizado, mas dá para

@@ -312,9 +312,7 @@ class _GameDetailPageState extends State<GameDetailPage> {
         _InfoRow('Gênero', game.genre ?? ''),
         _InfoRow(
           'Onde',
-          game.stores.isEmpty || game.owned
-              ? game.stores.join(', ')
-              : '${game.stores.join(', ')} (ainda não tenho)',
+          game.stores.isEmpty ? 'Ainda não tenho' : game.stores.join(', '),
         ),
         _InfoRow('Adicionado', formatShortDate(game.addedAt)),
         // Na fila e sem registro, a linha não teria o que dizer.

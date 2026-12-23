@@ -65,7 +65,6 @@ void main() {
     test('por onde está, se já tem, origem dos dados e sem fim', () {
       final minecraft = testGame(
         'Minecraft',
-        stores: ['Pirata'],
         status: GameStatus.finalizado,
         endless: true,
       );
@@ -93,7 +92,7 @@ void main() {
       expect(none.withOwned(true).withOwned(null).isEmpty, isTrue);
 
       final options = LibraryFilterOptions.from([minecraft, portal, uncharted]);
-      expect(options.stores, {'PlayStation': 2, 'Pirata': 1, 'Steam': 1});
+      expect(options.stores, {'PlayStation': 2, 'Steam': 1});
       expect(options.endless, 1);
     });
 

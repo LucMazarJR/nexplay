@@ -107,92 +107,21 @@ void main() {
     expect(newestFirst(DateTime(2027)), order);
   });
 
-  group('biblioteca importada pela primeira versão', () {
-    String seedWith(Map<String, Object?> item) => jsonEncode([
-      {
-        'id': 'seed-omori',
-        'name': 'Omori',
-        'platforms': ['PC'],
-        ...item,
-      },
-    ]);
-
-    Future<Game> upgraded(Game old, Map<String, Object?> item) async {
-      final store = MemoryGameStore([old]);
-      await applySeed(store, seedWith(item));
-      return store.games.single;
-    }
-
-    Game old(GameStatus status, String notes) => Game(
-      id: 'seed-omori',
-      name: 'Omori',
-      status: status,
-      addedAt: DateTime(2026, 12, 20),
-      notes: notes,
-    );
-
-    test(
-      '"Onde" sai das anotações e quem não terminou vai para Continuar',
-      () async {
-        final game = await upgraded(
-          old(
-            GameStatus.jogando,
-            'Falta: o final bom\nOnde: Steam\nver o guia',
-          ),
-          {
-            'status': 'continuar',
-            'stores': ['Steam'],
-          },
-        );
-        expect(game.status, GameStatus.continuar);
-        expect(game.stores, ['Steam']);
-        expect(game.notes, 'o final bom\nver o guia');
-      },
-    );
-
-    test('o que a pessoa acabou de jogar ganha a data de hoje', () async {
-      final game = await upgraded(old(GameStatus.novo, 'Onde: Steam'), {
-        'status': 'continuar',
-        'recent': true,
-        'notes': 'jogar a DLC',
-      });
-      expect(game.status, GameStatus.continuar);
-      expect(game.daysSincePlayed(), 0);
-      expect(game.notes, 'jogar a DLC');
-    });
-
-    test('sem fim vira finalizado com a marca', () async {
-      final game = await upgraded(
-        old(GameStatus.jogando, 'Jogo sem fim\nOnde: GOG'),
+  test('o que está sendo jogado entra com a data de hoje', () {
+    final now = DateTime(2026, 12, 23);
+    final game = parseSeed(
+      jsonEncode([
         {
-          'status': 'finalizado',
-          'endless': true,
-          'stores': ['GOG'],
+          'id': 'seed-omori',
+          'name': 'Omori',
+          'status': 'jogando',
+          'recent': true,
+          'platforms': <String>[],
         },
-      );
-      expect(game.status, GameStatus.finalizado);
-      expect(game.endless, isTrue);
-      expect(game.notes, isEmpty);
-    });
-
-    test(
-      'não mexe no status que a pessoa mudou, nem roda duas vezes',
-      () async {
-        final item = {
-          'status': 'continuar',
-          'stores': ['Steam'],
-        };
-        final game = await upgraded(
-          old(GameStatus.finalizado, 'Onde: Steam'),
-          item,
-        );
-        expect(game.status, GameStatus.finalizado);
-        expect(game.stores, ['Steam']);
-
-        // Depois de convertido, trocar a loja no app vale mais que o seed.
-        final again = await upgraded(game.copyWith(stores: ['GOG']), item);
-        expect(again.stores, ['GOG']);
-      },
-    );
+      ]),
+      now: now,
+    ).single;
+    expect(game.status, GameStatus.jogando);
+    expect(game.lastPlayedAt, now);
   });
 }
