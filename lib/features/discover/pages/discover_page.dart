@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -333,6 +334,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (!sameCatalog && _mode == DiscoverMode.novos) _loadSuggestions();
   }
 
+  /// Traz para a frente um jogo qualquer do baralho, menos o que já está lá.
+  void _drawRandom() {
+    final id = _queue[1 + Random().nextInt(_queue.length - 1)];
+    setState(() {
+      _seen.remove(id);
+      _queue = [id, ..._queue.where((other) => other != id)];
+    });
+  }
+
   Future<void> _handleSwipe(_DeckItem item, bool liked) async {
     final library = LibraryScope.read(context);
     final client = CatalogScope.of(context);
@@ -476,6 +486,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
                           ],
                         ),
                       ),
+                      if (_mode == DiscoverMode.fila) ...[
+                        RoundIconButton(
+                          icon: Icons.casino_outlined,
+                          tooltip: 'Sortear um jogo',
+                          onPressed: _queue.length > 1 ? _drawRandom : null,
+                          iconSize: 24,
+                          background: Colors.transparent,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                       RoundIconButton(
                         icon: Icons.tune_rounded,
                         tooltip: activeFilters.isEmpty
@@ -726,15 +746,19 @@ class _DeckCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 32,
-                          height: 1.05,
+                      // Leitor de tela anuncia o jogo novo quando o card troca.
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.displayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 32,
+                            height: 1.05,
+                          ),
                         ),
                       ),
                       if (item.meta.isNotEmpty) ...[

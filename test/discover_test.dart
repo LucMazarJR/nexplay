@@ -72,6 +72,59 @@ Future<void> chooseFilters(WidgetTester tester, List<String> options) async {
 }
 
 void main() {
+  group('sortear', () {
+    testWidgets('troca o card da frente e respeita os filtros', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          for (var i = 0; i < 3; i++) testGame('Masmorra $i', genre: 'RPG'),
+          for (var i = 0; i < 20; i++) testGame('Jogo $i'),
+        ],
+      );
+      await openDiscover(tester);
+      await chooseFilters(tester, ['RPG']);
+
+      for (var i = 0; i < 15; i++) {
+        final before = topCard(library);
+        await tester.tap(find.byTooltip('Sortear um jogo'));
+        await tester.pumpAndSettle();
+        expect(topCard(library), isNot(before));
+        expect(topCard(library), startsWith('Masmorra'));
+      }
+      expect(library.signals, isEmpty, reason: 'sortear não é um gesto');
+
+      // O sorteado fica na frente mesmo se a biblioteca mudar.
+      final drawn = topCard(library);
+      await library.add(testGame('Masmorra 9', genre: 'RPG'));
+      await tester.pumpAndSettle();
+      expect(topCard(library), drawn);
+    });
+
+    testWidgets('também sorteia quem já foi pulado', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [testGame('Jogo 1'), testGame('Jogo 2')],
+      );
+      await openDiscover(tester);
+      final first = topCard(library);
+      await skip(tester);
+      await tester.tap(find.byTooltip('Sortear um jogo'));
+      await tester.pumpAndSettle();
+      expect(topCard(library), first);
+      await skip(tester);
+      expect(topCard(library), isNot(first));
+    });
+
+    testWidgets('com um jogo só não há o que sortear', (tester) async {
+      await pumpApp(tester, games: [testGame('Jogo 1')]);
+      await openDiscover(tester);
+      await tester.tap(find.byTooltip('Sortear um jogo'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Jogo 1'), findsOneWidget);
+    });
+  });
+
   group('filtro', () {
     test('já começados pelo tempo sem jogar', () {
       final now = DateTime(2026, 12, 23);
