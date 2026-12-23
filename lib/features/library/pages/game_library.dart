@@ -5,17 +5,23 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/library/data/library_view_store.dart';
-import 'package:nexplay/features/backup/backup_flow.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/active_filters.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
+import 'package:nexplay/features/library/widgets/game_tile.dart';
 import 'package:nexplay/features/library/widgets/library_filter_sheet.dart';
 
+/// A biblioteca, com busca, abas de status, filtros e ordem.
 class GameLibrary extends StatefulWidget {
-  const new({super.key});
+  const GameLibrary({super.key, this.asList = false});
+
+  /// Em vez da grade de capas, uma lista que começa pelas maiores notas. É uma
+  /// tela à parte, aberta pelo menu lateral: o que se escolhe nela não muda a
+  /// aba Biblioteca.
+  final bool asList;
 
   @override
   State<GameLibrary> createState() => _GameLibraryState();
@@ -33,11 +39,14 @@ class _GameLibraryState extends State<GameLibrary> {
   GameStatus? _status;
   String _query = '';
   LibraryFilter _filter = const LibraryFilter();
-  LibrarySort _sort = LibrarySort.recentes;
+  late LibrarySort _sort = widget.asList
+      ? LibrarySort.nota
+      : LibrarySort.recentes;
 
   @override
   void initState() {
     super.initState();
+    if (widget.asList) return;
     final saved = LibraryViewScope.read(context)?.load();
     if (saved == null) return;
     _sort = saved.sort;
@@ -56,8 +65,10 @@ class _GameLibraryState extends State<GameLibrary> {
     _saveView();
   }
 
-  void _saveView() =>
-      LibraryViewScope.read(context)?.save((sort: _sort, filter: _filter));
+  void _saveView() {
+    if (widget.asList) return;
+    LibraryViewScope.read(context)?.save((sort: _sort, filter: _filter));
+  }
 
   @override
   void dispose() {
@@ -199,11 +210,13 @@ class _GameLibraryState extends State<GameLibrary> {
     _sortGames(games);
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => openAddGame(context),
-        tooltip: 'Adicionar',
-        child: const Icon(Icons.add_rounded, size: 28),
-      ),
+      floatingActionButton: widget.asList
+          ? null
+          : FloatingActionButton(
+              onPressed: () => openAddGame(context),
+              tooltip: 'Adicionar',
+              child: const Icon(Icons.add_rounded, size: 28),
+            ),
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
@@ -230,6 +243,8 @@ class _GameLibraryState extends State<GameLibrary> {
               )
             else if (games.isEmpty)
               SliverToBoxAdapter(child: _buildNoResults())
+            else if (widget.asList)
+              ..._buildList(games)
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
@@ -254,6 +269,56 @@ class _GameLibraryState extends State<GameLibrary> {
       ),
     );
   }
+
+  /// As linhas. Na ordem das notas, os sem nota ficam separados no fim.
+  List<Widget> _buildList(List<Game> games) {
+    final rated = _sort == LibrarySort.nota
+        ? games.where((g) => g.hasRating).length
+        : games.length;
+    return [
+      _buildTiles(games.sublist(0, rated)),
+      if (rated < games.length) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, rated == 0 ? 0 : 24, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionLabel('Sem nota'),
+                if (rated == 0) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Dê uma nota na tela de um jogo finalizado e ele vem para o topo.',
+                    style: AppText.subtitle,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        _buildTiles(games.sublist(rated)),
+      ],
+      SliverToBoxAdapter(
+        child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+      ),
+    ];
+  }
+
+  Widget _buildTiles(List<Game> games) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    sliver: SliverList.builder(
+      itemCount: games.length,
+      itemBuilder: (_, index) {
+        final game = games[index];
+        return GameTile(
+          game: game,
+          details: [game.genre, game.releaseYear?.toString()],
+          onTap: () => _openGame(game),
+          trailing: game.hasRating ? _Rating(game.rating!) : null,
+        );
+      },
+    ),
+  );
 
   /// Diz por que a lista está vazia e oferece desfazer.
   Widget _buildNoResults() {
@@ -300,20 +365,32 @@ class _GameLibraryState extends State<GameLibrary> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
+                if (widget.asList) ...[
+                  RoundIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Voltar',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    background: Colors.transparent,
+                    iconSize: 24,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Semantics(
                         header: true,
-                        child: const Text(
-                          'Biblioteca',
+                        child: Text(
+                          widget.asList ? 'Lista' : 'Biblioteca',
                           style: AppText.pageTitle,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        total == 1
+                        widget.asList
+                            ? _sort.label
+                            : total == 1
                             ? '1 jogo na sua coleção'
                             : '$total jogos na sua coleção',
                         style: AppText.subtitle,
@@ -322,19 +399,20 @@ class _GameLibraryState extends State<GameLibrary> {
                   ),
                 ),
                 RoundIconButton(
-                  icon: Icons.save_outlined,
-                  tooltip: 'Backup',
-                  onPressed: () => openBackup(context),
-                  background: Colors.transparent,
-                  iconSize: 24,
-                ),
-                RoundIconButton(
                   icon: Icons.sort_rounded,
                   tooltip: 'Ordenar',
                   onPressed: total == 0 ? null : _chooseSort,
                   background: Colors.transparent,
                   iconSize: 24,
                 ),
+                if (!widget.asList)
+                  RoundIconButton(
+                    icon: Icons.menu_rounded,
+                    tooltip: 'Menu',
+                    onPressed: () => Scaffold.of(context).openEndDrawer(),
+                    background: Colors.transparent,
+                    iconSize: 24,
+                  ),
               ],
             ),
           ),
@@ -343,7 +421,13 @@ class _GameLibraryState extends State<GameLibrary> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Expanded(child: _buildSearchField()),
+                Expanded(
+                  child: SearchField(
+                    hint: 'Buscar na biblioteca',
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 _FilterButton(
                   activeCount: _filter.count,
@@ -374,32 +458,28 @@ class _GameLibraryState extends State<GameLibrary> {
       ),
     );
   }
+}
 
-  Widget _buildSearchField() {
-    return TextField(
-      controller: _searchController,
-      onChanged: (value) => setState(() => _query = value),
-      textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 15),
-      decoration: InputDecoration(
-        hintText: 'Buscar na biblioteca',
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: AppColors.textFaint,
-          size: 20,
-        ),
-        suffixIcon: _query.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Limpar busca',
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: AppColors.textMuted,
-                ),
-                onPressed: _clearSearch,
-              ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+/// Estrela e nota no fim da linha.
+class _Rating extends StatelessWidget {
+  const _Rating(this.rating);
+
+  final int rating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Nota $rating de 5',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Text(
+            '$rating',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 3),
+          const Icon(Icons.star_rounded, size: 18, color: AppColors.star),
+        ],
       ),
     );
   }

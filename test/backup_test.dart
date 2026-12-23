@@ -127,10 +127,7 @@ void main() {
     FilePickerPlatform.instance = picker;
     final library = await pumpApp(tester, games: [testGame('Hades')]);
 
-    await tester.tap(find.byTooltip('Backup'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar backup'));
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'Salvar backup');
     expect(find.text('Backup salvo com 1 jogo.'), findsOneWidget);
     expect(picker.name, matches(r'^nexplay-\d{4}-\d\d-\d\d\.json$'));
 
@@ -138,12 +135,7 @@ void main() {
     await library.add(testGame('Celeste'));
     await tester.pumpAndSettle();
 
-    Future<void> restore() async {
-      await tester.tap(find.byTooltip('Backup'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Restaurar backup'));
-      await tester.pumpAndSettle();
-    }
+    Future<void> restore() => openMenu(tester, 'Restaurar backup');
 
     await restore();
     await tester.tap(find.text('Cancelar'));

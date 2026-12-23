@@ -50,6 +50,14 @@ Future<void> openFilterGroups(WidgetTester tester) async {
   }
 }
 
+/// Abre o menu lateral da Biblioteca e toca em [item].
+Future<void> openMenu(WidgetTester tester, String item) async {
+  await tester.tap(find.byTooltip('Menu'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(item));
+  await tester.pumpAndSettle();
+}
+
 /// Monta o app com uma biblioteca em memória, em tamanho de celular.
 Future<LibraryController> pumpApp(
   WidgetTester tester, {

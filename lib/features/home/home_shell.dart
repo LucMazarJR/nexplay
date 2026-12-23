@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/features/pick/pages/pick_page.dart';
 import 'package:nexplay/features/discover/pages/discover_page.dart';
+import 'package:nexplay/features/home/app_menu.dart';
 import 'package:nexplay/features/library/pages/game_library.dart';
 
 /// Tela principal com a barra de navegação de baixo.
@@ -18,6 +19,9 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Só pelo botão: arrastar da borda é o gesto de voltar do Android.
+      endDrawer: const AppMenu(),
+      endDrawerEnableOpenDragGesture: false,
       // IndexedStack mantém o estado de cada aba ao trocar.
       body: IndexedStack(
         index: _index,

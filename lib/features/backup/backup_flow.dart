@@ -4,61 +4,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/formatters.dart';
-import 'package:nexplay/core/themes.dart';
-import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/backup/backup.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-enum _Choice { save, restore }
-
-/// Pergunta se é para salvar ou restaurar um backup, e faz.
-Future<void> openBackup(BuildContext context) async {
-  final choice = await showModalBottomSheet<_Choice>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: SectionLabel('Backup'),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 6, 24, 8),
-              child: Text(
-                'Um arquivo com seus jogos, status, notas, anotações e capas. Guarde no Drive ou onde preferir.',
-                style: AppText.subtitle,
-              ),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: const Icon(Icons.save_alt_rounded),
-              title: const Text('Salvar backup'),
-              onTap: () => Navigator.of(context).pop(_Choice.save),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: const Icon(Icons.restore_rounded),
-              title: const Text('Restaurar backup'),
-              subtitle: const Text('Troca a biblioteca atual pela do arquivo'),
-              onTap: () => Navigator.of(context).pop(_Choice.restore),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (choice == null || !context.mounted) return;
-  return choice == _Choice.save ? _save(context) : _restore(context);
-}
-
-Future<void> _save(BuildContext context) async {
+/// Salva a biblioteca em um arquivo, onde a pessoa escolher.
+Future<void> saveBackup(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final backup = await Backup.of(LibraryScope.read(context));
   try {
@@ -74,7 +26,8 @@ Future<void> _save(BuildContext context) async {
   }
 }
 
-Future<void> _restore(BuildContext context) async {
+/// Troca a biblioteca pela de um backup, depois de confirmar.
+Future<void> restoreBackup(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final library = LibraryScope.read(context);
   final Backup backup;
