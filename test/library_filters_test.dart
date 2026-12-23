@@ -298,6 +298,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('leitor de tela consegue abrir um jogo', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, games: [testGame('Hades')]);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Hades, Novo')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('opções e filtros ligados têm área de toque suficiente', (
       tester,
     ) async {

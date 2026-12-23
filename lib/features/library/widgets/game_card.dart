@@ -22,6 +22,7 @@ class GameCard extends StatelessWidget {
       label:
           '${game.name}, ${game.status.label}${game.hasRating ? ', nota ${game.rating} de 5' : ''}',
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
