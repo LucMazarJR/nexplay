@@ -214,11 +214,12 @@ class RawgClient {
       orElse: () => genreSlugs.isEmpty ? '' : genreSlugs.first,
     );
 
+    final tagSlugs = slugs('tags').toSet();
     final tags = <String>{
+      for (final MapEntry(key: slug, value: tag) in RawgMappings.tags.entries)
+        if (tagSlugs.contains(slug)) tag,
       if (genreSlugs.contains('indie')) 'Indie',
-      for (final slug in slugs('tags'))
-        if (RawgMappings.tags[slug] != null) RawgMappings.tags[slug]!,
-    }.take(6).toList();
+    }.take(8).toList();
 
     final released = json['released'] as String?;
     final year = released != null && released.length >= 4
