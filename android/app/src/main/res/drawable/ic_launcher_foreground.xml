@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As cartas do Escolher; a da frente é um controle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="55"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <group
+            android:pivotX="54"
+            android:pivotY="76"
+            android:rotation="-16">
+            <path
+                android:fillColor="#5B4FC7"
+                android:pathData="M38.5,35h19a5,5 0 0 1 5,5v29a5,5 0 0 1 -5,5h-19a5,5 0 0 1 -5,-5v-29a5,5 0 0 1 5,-5z" />
+        </group>
+        <group
+            android:pivotX="54"
+            android:pivotY="76"
+            android:rotation="16">
+            <path
+                android:fillColor="#7565DE"
+                android:pathData="M50.5,35h19a5,5 0 0 1 5,5v29a5,5 0 0 1 -5,5h-19a5,5 0 0 1 -5,-5v-29a5,5 0 0 1 5,-5z" />
+        </group>
+        <path
+            android:fillColor="#CFC7FF"
+            android:pathData="M43,32h22a5.5,5.5 0 0 1 5.5,5.5v33a5.5,5.5 0 0 1 -5.5,5.5h-22a5.5,5.5 0 0 1 -5.5,-5.5v-33a5.5,5.5 0 0 1 5.5,-5.5z" />
+        <path
+            android:fillColor="#2E2A4D"
+            android:pathData="M51.3,39.5a2.7,2.7 0 0 1 5.4,0v3.8h3.8a2.7,2.7 0 0 1 0,5.4h-3.8v3.8a2.7,2.7 0 0 1 -5.4,0v-3.8h-3.8a2.7,2.7 0 0 1 0,-5.4h3.8z" />
+        <path
+            android:fillColor="#5B4FC7"
+            android:pathData="M44.8,64.6a3.8,3.8 0 1 0 7.6,0a3.8,3.8 0 1 0 -7.6,0z" />
+        <path
+            android:fillColor="#FFB547"
+            android:pathData="M55.6,64.6a3.8,3.8 0 1 0 7.6,0a3.8,3.8 0 1 0 -7.6,0z" />
+    </group>
+</vector>
