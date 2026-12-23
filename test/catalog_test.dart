@@ -189,6 +189,7 @@ void main() {
     Future<void> choose(WidgetTester tester, List<String> options) async {
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
+      await openFilterGroups(tester);
       for (final option in options) {
         await tester.ensureVisible(find.text(option));
         await tester.tap(find.text(option));
@@ -241,6 +242,8 @@ void main() {
       Future<void> settle() => tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pump();
+      await settle();
+      await tester.tap(find.text('Gênero'));
       await settle();
       await tester.ensureVisible(find.text('RPG'));
       await tester.tap(find.text('RPG'));
@@ -439,6 +442,8 @@ void main() {
       }
 
       await tester.tap(find.byTooltip('Filtros'));
+      await settle();
+      await tester.tap(find.text('Gênero'));
       await settle();
       await tester.ensureVisible(find.text('RPG'));
       await tester.tap(find.text('RPG'));

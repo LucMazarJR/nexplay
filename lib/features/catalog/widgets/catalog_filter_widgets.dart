@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
-import 'package:nexplay/core/widgets/common.dart';
+import 'package:nexplay/core/widgets/filters.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 
@@ -37,140 +37,52 @@ class _FilterSheetState extends State<_FilterSheet> {
   late String? _genre = widget.current.genre;
   late ReleasePeriod? _period = widget.current.period;
 
+  CatalogFilters get _filters =>
+      CatalogFilters(platform: _platform, genre: _genre, period: _period);
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return FilterSheetLayout(
+      onClear: _filters == widget.initial
+          ? null
+          : () => Navigator.of(context).pop(widget.initial),
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(_filters),
+        child: const Text('Ver jogos'),
+      ),
       children: [
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Options<String>(
-                  title: 'Plataforma',
-                  options: {
-                    // No RAWG o Switch fica junto dos outros consoles da Nintendo.
-                    for (final name in RawgMappings.platformIds.keys)
-                      if (name != 'Switch') name: name,
-                  },
-                  value: _platform,
-                  onChanged: (value) => setState(() => _platform = value),
-                ),
-                _Options<ReleasePeriod>(
-                  title: 'Lançamento',
-                  options: {
-                    for (final period in ReleasePeriod.values)
-                      period: period.label,
-                  },
-                  value: _period,
-                  onChanged: (value) => setState(() => _period = value),
-                ),
-                _Options<String>(
-                  title: 'Gênero',
-                  options: {
-                    for (final name in RawgMappings.genres.values) name: name,
-                  },
-                  value: _genre,
-                  onChanged: (value) => setState(() => _genre = value),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Row(
-            children: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(widget.initial),
-                child: const Text('Limpar'),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    CatalogFilters(
-                      platform: _platform,
-                      genre: _genre,
-                      period: _period,
-                    ),
-                  ),
-                  child: const Text('Ver jogos'),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _picker('Lançamento', _period, {
+          for (final period in ReleasePeriod.values) period: period.label,
+        }, (value) => _period = value),
+        _picker('Gênero', _genre, {
+          for (final name in RawgMappings.genres.values) name: name,
+        }, (value) => _genre = value),
+        _picker('Plataforma', _platform, {
+          // No RAWG o Switch fica junto dos outros consoles da Nintendo.
+          for (final name in RawgMappings.platformIds.keys)
+            if (name != 'Switch') name: name,
+        }, (value) => _platform = value),
       ],
     );
   }
-}
 
-/// Um grupo de opções em que só uma vale por vez. Nulo é "Qualquer".
-class _Options<T extends Object> extends StatelessWidget {
-  const _Options({
-    required this.title,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-
-  /// Valor de cada opção e o nome mostrado.
-  final Map<T, String> options;
-  final T? value;
-  final ValueChanged<T?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionLabel(title),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              _chip(null, 'Qualquer'),
-              for (final entry in options.entries)
-                _chip(entry.key, entry.value),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(T? option, String label) {
-    final selected = option == value;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onChanged(option),
-      showCheckmark: false,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      labelStyle: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: selected ? AppColors.accentText : AppColors.textSoft,
-      ),
-      backgroundColor: AppColors.surfaceHigh,
-      selectedColor: AppColors.accentContainer,
-      side: BorderSide.none,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-      ),
+  /// Só uma opção vale por vez; tocar nela de novo volta para "Qualquer".
+  Widget _picker<T extends Object>(
+    String title,
+    T? current,
+    Map<T, String> options,
+    ValueChanged<T?> onChanged,
+  ) {
+    return FilterPicker<T>(
+      title: title,
+      options: [
+        for (final MapEntry(key: value, value: label) in options.entries)
+          (value, label, null),
+      ],
+      selected: {?current},
+      exclusive: true,
+      onTap: (value) =>
+          setState(() => onChanged(value == current ? null : value)),
     );
   }
 }
