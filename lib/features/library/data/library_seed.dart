@@ -72,10 +72,7 @@ Game _upgradeNotes(Game game, Game fresh) {
 List<Game> parseSeed(String json, {DateTime? now}) {
   final start = now ?? DateTime.now();
   final items = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
-  return [
-    for (final item in items)
-      _parseGame(item, start),
-  ];
+  return [for (final item in items) _parseGame(item, start)];
 }
 
 /// Todos entram no mesmo instante, e a lista mostraria sempre a ordem da
