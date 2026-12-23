@@ -4,11 +4,12 @@ App Flutter para organizar a sua biblioteca de jogos: o que você tem, o que est
 
 ## O que dá para fazer
 
-- **Biblioteca**: grade com todos os jogos, filtro por status (Novo, Jogando, Finalizado), busca pelo nome e ordenação.
+- **Biblioteca**: grade com todos os jogos, abas por status (Novo, Jogando, Continuar, Finalizado, Larguei), busca pelo nome, filtros (se já tem, onde, plataforma, gênero, tags) e ordenação.
 - **Detalhe do jogo**: trocar o status, dar nota de 1 a 5 quando finalizar, ver tags e descrição e escrever anotações.
 - **Adicionar jogo**: buscando online (capa, gênero, plataformas e descrição vêm do RAWG) ou preenchendo à mão, com capa da galeria.
-- **Descobrir**: cards para arrastar. Na "fila", arrastar para a direita move o jogo para Jogando. Em "Jogos novos", adiciona a sugestão na biblioteca. Cada gesto fica salvo para melhorar recomendações no futuro.
-- **Buscar**: escreva o que está a fim de jogar ("algo curto e tranquilo no Switch") e o app transforma a frase em filtros, procurando na biblioteca e no RAWG.
+- **Escolher**: cards para arrastar e decidir o que jogar. Arrastar para a direita põe o jogo em Próximos. A ordem aprende com as notas e com cada gesto, e evita repetir o clima do último jogo.
+- **Descobrir**: jogos que ainda não estão na biblioteca: recomendados, em alta, lançamentos e por gênero.
+- **Backup**: salva tudo em um arquivo (no Drive, por exemplo) e restaura depois.
 
 Tudo fica salvo no próprio aparelho.
 
@@ -21,7 +22,7 @@ flutter run
 
 ### Busca online (RAWG)
 
-A busca online, as sugestões do Descobrir e a seção "Para descobrir" usam a API gratuita do [RAWG](https://rawg.io/apidocs). Sem chave, o app funciona normalmente, só que sem essas partes.
+A busca online, a aba Descobrir e os "Jogos novos" do Escolher usam a API gratuita do [RAWG](https://rawg.io/apidocs). Sem chave, o app funciona normalmente, só que sem essas partes.
 
 1. Crie uma conta e pegue sua chave em https://rawg.io/apidocs.
 2. Rode passando a chave:
