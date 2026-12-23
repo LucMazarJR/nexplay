@@ -7,7 +7,9 @@ import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:nexplay/features/library/widgets/active_filters.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
+import 'package:nexplay/features/library/widgets/library_filter_sheet.dart';
 import 'package:nexplay/features/search/query_parser.dart';
 
 class GameLibrary extends StatefulWidget {
@@ -19,9 +21,19 @@ class GameLibrary extends StatefulWidget {
 
 class _GameLibraryState extends State<GameLibrary> {
   final _searchController = TextEditingController();
-  GameStatus? _filter;
+  GameStatus? _status;
   String _query = '';
+  LibraryFilter _filter = const LibraryFilter();
   LibrarySort _sort = LibrarySort.recentes;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Roda ao abrir a tela e sempre que a biblioteca muda.
+    if (_filter.isEmpty) return;
+    final games = LibraryScope.of(context).games;
+    _filter = _filter.keepOnly(LibraryFilterOptions.from(games));
+  }
 
   @override
   void dispose() {
@@ -29,16 +41,23 @@ class _GameLibraryState extends State<GameLibrary> {
     super.dispose();
   }
 
-  List<Game> _visibleGames(List<Game> all) {
+  /// Jogos que atendem à busca e ao [filter], de qualquer status.
+  List<Game> _matchingGames(List<Game> all, LibraryFilter filter) {
     final query = normalize(_query.trim());
-    final list = all.where((g) {
-      if (_filter != null && g.status != _filter) return false;
+    return all.where((g) {
+      if (!filter.matches(g)) return false;
       if (query.isEmpty) return true;
       return normalize(g.name).contains(query) ||
           normalize(g.genre ?? '').contains(query) ||
           g.tags.any((t) => normalize(t).contains(query));
     }).toList();
+  }
 
+  List<Game> _withStatus(List<Game> games) => _status == null
+      ? games
+      : games.where((g) => g.status == _status).toList();
+
+  void _sortGames(List<Game> list) {
     switch (_sort) {
       case LibrarySort.recentes:
         list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
@@ -56,7 +75,34 @@ class _GameLibraryState extends State<GameLibrary> {
               : a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
     }
-    return list;
+  }
+
+  void _setFilter(LibraryFilter filter) => setState(() => _filter = filter);
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  void _openFilters() {
+    // Sem isto o teclado da busca voltaria ao fechar a folha.
+    FocusScope.of(context).unfocus();
+    final games = LibraryScope.read(context).games;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: LibraryFilterSheet(
+          options: LibraryFilterOptions.from(games),
+          initialFilter: _filter,
+          countFor: (filter) =>
+              _withStatus(_matchingGames(games, filter)).length,
+          onChanged: _setFilter,
+        ),
+      ),
+    );
   }
 
   void _openGame(Game game) {
@@ -105,7 +151,9 @@ class _GameLibraryState extends State<GameLibrary> {
   Widget build(BuildContext context) {
     final library = LibraryScope.of(context);
     final all = library.games;
-    final games = _visibleGames(all);
+    final matching = _matchingGames(all, _filter);
+    final games = [..._withStatus(matching)];
+    _sortGames(games);
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
@@ -117,7 +165,7 @@ class _GameLibraryState extends State<GameLibrary> {
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _buildHeader(library, all.length)),
+            SliverToBoxAdapter(child: _buildHeader(all.length, matching)),
             if (all.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -138,14 +186,7 @@ class _GameLibraryState extends State<GameLibrary> {
                 ),
               )
             else if (games.isEmpty)
-              const SliverToBoxAdapter(
-                child: EmptyMessage(
-                  icon: Icons.search_off_rounded,
-                  title: 'Nada por aqui',
-                  message:
-                      'Nenhum jogo combina com a busca ou o filtro escolhido.',
-                ),
-              )
+              SliverToBoxAdapter(child: _buildNoResults())
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
@@ -171,7 +212,42 @@ class _GameLibraryState extends State<GameLibrary> {
     );
   }
 
-  Widget _buildHeader(LibraryController library, int total) {
+  /// Diz por que a lista está vazia e oferece desfazer.
+  Widget _buildNoResults() {
+    final hasSearch = _query.trim().isNotEmpty;
+    final hasFilter = !_filter.isEmpty;
+    final status = _status;
+    final none = status == null
+        ? 'Nenhum jogo'
+        : 'Nenhum jogo em ${status.label}';
+    final (message, clearLabel) = switch ((hasSearch, hasFilter)) {
+      (true, true) => (
+        '$none combina com a busca e os filtros.',
+        'Limpar busca e filtros',
+      ),
+      (true, false) => ('$none combina com a busca.', 'Limpar busca'),
+      (false, true) => ('$none combina com os filtros.', 'Limpar filtros'),
+      (false, false) => ('$none ainda.', null),
+    };
+    return EmptyMessage(
+      icon: Icons.search_off_rounded,
+      title: 'Nada por aqui',
+      message: message,
+      action: clearLabel == null
+          ? null
+          : TextButton(
+              onPressed: () {
+                _clearSearch();
+                _setFilter(const LibraryFilter());
+              },
+              child: Text(clearLabel),
+            ),
+    );
+  }
+
+  /// [matching] são os jogos que passaram pela busca e pelos filtros: as abas
+  /// contam só eles, para bater com a lista.
+  Widget _buildHeader(int total, List<Game> matching) {
     return Padding(
       padding: const EdgeInsets.only(top: 24, bottom: 16),
       child: Column(
@@ -215,48 +291,99 @@ class _GameLibraryState extends State<GameLibrary> {
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 15),
-              decoration: InputDecoration(
-                hintText: 'Buscar na biblioteca',
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textFaint,
-                  size: 20,
+            child: Row(
+              children: [
+                Expanded(child: _buildSearchField()),
+                const SizedBox(width: 8),
+                _FilterButton(
+                  activeCount: _filter.count,
+                  onPressed: total == 0 ? null : _openFilters,
                 ),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Limpar busca',
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
           TextTabs<GameStatus?>(
-            value: _filter,
-            onChanged: (status) => setState(() => _filter = status),
+            value: _status,
+            onChanged: (status) => setState(() => _status = status),
             options: [
-              (null, 'Todos', total),
+              (null, 'Todos', matching.length),
               for (final status in GameStatus.values)
-                (status, status.label, library.countByStatus(status)),
+                (
+                  status,
+                  status.label,
+                  matching.where((g) => g.status == status).length,
+                ),
             ],
           ),
+          if (!_filter.isEmpty) ...[
+            const SizedBox(height: 8),
+            ActiveFilters(filter: _filter, onChanged: _setFilter),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (value) => setState(() => _query = value),
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 15),
+      decoration: InputDecoration(
+        hintText: 'Buscar na biblioteca',
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: AppColors.textFaint,
+          size: 20,
+        ),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Limpar busca',
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
+                onPressed: _clearSearch,
+              ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+    );
+  }
+}
+
+/// Botão que abre os filtros, com um ponto quando há algum ligado.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.activeCount, required this.onPressed});
+
+  final int activeCount;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        RoundIconButton(
+          icon: Icons.tune_rounded,
+          tooltip: switch (activeCount) {
+            0 => 'Filtrar',
+            1 => 'Filtrar, 1 filtro ligado',
+            _ => 'Filtrar, $activeCount filtros ligados',
+          },
+          onPressed: onPressed,
+          background: Colors.transparent,
+          iconSize: 24,
+        ),
+        if (activeCount > 0)
+          const Positioned(
+            top: 8,
+            right: 8,
+            child: IgnorePointer(child: Dot(AppColors.accent)),
+          ),
+      ],
     );
   }
 }

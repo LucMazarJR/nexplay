@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
+import 'package:nexplay/features/library/widgets/library_filter_sheet.dart';
 
 import 'helpers.dart';
 
@@ -94,6 +97,207 @@ void main() {
       expect(broken.platforms, isEmpty);
       expect(broken.genres, isEmpty);
       expect(broken.tags, {'Indie'});
+    });
+  });
+
+  group('tela', () {
+    final games = [
+      testGame(
+        'Hades',
+        genre: 'Ação',
+        platform: 'PC',
+        tags: ['Indie', 'Difícil'],
+        status: GameStatus.jogando,
+      ),
+      testGame('Celeste', genre: 'Plataforma', platform: 'Switch'),
+      testGame('Elden Ring', genre: 'RPG', platform: 'PC'),
+      testGame('Balatro'),
+    ];
+
+    Future<void> openFilters(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    /// Opção da folha, pelo texto lido em voz alta ("PC, 2 jogos").
+    Finder option(String label) => find.descendant(
+      of: find.byType(LibraryFilterSheet),
+      matching: find.bySemanticsLabel(label),
+    );
+
+    Future<void> tapOption(WidgetTester tester, String label) async {
+      await tester.ensureVisible(option(label));
+      await tester.tap(option(label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('filtra pela folha e mostra quantos jogos vão aparecer', (
+      tester,
+    ) async {
+      await pumpApp(tester, games: games);
+      await openFilters(tester);
+      expect(find.text('Ver 4 jogos'), findsOneWidget);
+
+      await tapOption(tester, 'PC, 2 jogos');
+      expect(find.text('Ver 2 jogos'), findsOneWidget);
+      await tapOption(tester, 'RPG, 1 jogo');
+      await tester.tap(find.text('Ver 1 jogo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Elden Ring'), findsOneWidget);
+      expect(find.text('Hades'), findsNothing);
+      // As abas acompanham a lista; o total da coleção não muda.
+      expect(find.bySemanticsLabel('Todos, 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Jogando, 0'), findsOneWidget);
+      expect(find.text('4 jogos na sua coleção'), findsOneWidget);
+      expect(find.byTooltip('Filtrar, 2 filtros ligados'), findsOneWidget);
+
+      // Tira um filtro sem abrir a folha.
+      await tester.tap(find.bySemanticsLabel('Remover filtro RPG'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hades'), findsOneWidget);
+      expect(find.text('Elden Ring'), findsOneWidget);
+      expect(find.text('Celeste'), findsNothing);
+      expect(find.byTooltip('Filtrar, 1 filtro ligado'), findsOneWidget);
+    });
+
+    testWidgets('mostra os jogos sem gênero e limpa pela folha', (
+      tester,
+    ) async {
+      await pumpApp(tester, games: games);
+      await openFilters(tester);
+      await tapOption(tester, 'Sem gênero, 1 jogo');
+      expect(find.text('Ver 1 jogo'), findsOneWidget);
+
+      await tester.tap(find.text('Limpar tudo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver 4 jogos'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Filtrar'), findsOneWidget);
+      expect(find.text('Hades'), findsOneWidget);
+    });
+
+    testWidgets('a contagem da folha respeita a busca e a aba', (tester) async {
+      await pumpApp(tester, games: games);
+      await tester.tap(find.bySemanticsLabel('Jogando, 1'));
+      await tester.pumpAndSettle();
+      await openFilters(tester);
+      expect(find.text('Ver 1 jogo'), findsOneWidget);
+      await tapOption(tester, 'Switch, 1 jogo');
+      expect(find.text('Nenhum jogo'), findsOneWidget);
+    });
+
+    testWidgets('as abas contam o que a busca achou', (tester) async {
+      await pumpApp(tester, games: games);
+      await tester.enterText(find.byType(TextField).first, 'el');
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Todos, 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Jogando, 0'), findsOneWidget);
+      expect(find.text('4 jogos na sua coleção'), findsOneWidget);
+    });
+
+    testWidgets('lista vazia oferece limpar busca e filtros', (tester) async {
+      await pumpApp(tester, games: games);
+      await openFilters(tester);
+      await tapOption(tester, 'PC, 2 jogos');
+      await tester.tap(find.text('Ver 2 jogos'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'celeste');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nenhum jogo combina com a busca e os filtros.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Limpar busca e filtros'));
+      await tester.pumpAndSettle();
+      expect(find.text('Celeste'), findsOneWidget);
+      expect(find.text('Hades'), findsOneWidget);
+      expect(find.byTooltip('Filtrar'), findsOneWidget);
+    });
+
+    testWidgets('aba vazia não oferece limpar', (tester) async {
+      await pumpApp(tester, games: games);
+      await tester.ensureVisible(find.bySemanticsLabel('Finalizado, 0'));
+      await tester.tap(find.bySemanticsLabel('Finalizado, 0'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nenhum jogo em Finalizado ainda.'), findsOneWidget);
+      expect(find.textContaining('Limpar'), findsNothing);
+    });
+
+    testWidgets('filtro some quando a opção deixa de existir', (tester) async {
+      final library = await pumpApp(tester, games: games);
+      await openFilters(tester);
+      await tapOption(tester, 'Switch, 1 jogo');
+      await tester.tap(find.text('Ver 1 jogo'));
+      await tester.pumpAndSettle();
+
+      await library.remove('celeste');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Filtrar'), findsOneWidget);
+      expect(find.text('Hades'), findsOneWidget);
+    });
+
+    testWidgets('mostra primeiro só as tags mais usadas', (tester) async {
+      await pumpApp(
+        tester,
+        games: [
+          testGame('Hades', tags: [for (var i = 10; i < 30; i++) 'Tag $i']),
+          testGame('Celeste', tags: ['Tag 29']),
+        ],
+      );
+      await openFilters(tester);
+      expect(option('Tag 29, 2 jogos'), findsOneWidget);
+      expect(option('Tag 28, 1 jogo'), findsNothing);
+
+      await tester.ensureVisible(find.text('Ver todas (20)'));
+      await tester.tap(find.text('Ver todas (20)'));
+      await tester.pumpAndSettle();
+      expect(option('Tag 28, 1 jogo'), findsOneWidget);
+    });
+
+    testWidgets('aguenta fonte grande em tela estreita', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        games: [
+          ...games,
+          testGame('Outer Wilds', tags: ['Uma tag bem comprida ' * 3]),
+        ],
+      );
+      tester.view.physicalSize = const Size(320 * 3, 640 * 3);
+      await tester.pumpAndSettle();
+
+      await openFilters(tester);
+      await tapOption(tester, 'PC, 2 jogos');
+      await tapOption(tester, 'Sem gênero, 2 jogos');
+      await tapOption(tester, '${'Uma tag bem comprida ' * 3}, 1 jogo');
+      expect(find.text('Limpar tudo').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Nenhum jogo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Limpar filtros'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('opções e filtros ligados têm área de toque suficiente', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, games: games);
+      await openFilters(tester);
+      await tapOption(tester, 'PC, 2 jogos');
+      expect(tester.getSize(option('PC, 2 jogos')).height, 44);
+      expect(
+        tester.getSemantics(option('PC, 2 jogos')),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      await tester.tap(find.text('Ver 2 jogos'));
+      await tester.pumpAndSettle();
+      final chip = find.bySemanticsLabel('Remover filtro PC');
+      expect(tester.getSize(chip).height, 44);
+      expect(tester.getSemantics(chip), isSemantics(hasTapAction: true));
+      semantics.dispose();
     });
   });
 }
