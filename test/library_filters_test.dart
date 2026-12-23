@@ -2,9 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/library/data/game_store.dart';
+import 'package:nexplay/features/library/data/library_view_store.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
+import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/library_filter_sheet.dart';
+import 'package:nexplay/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers.dart';
 
@@ -299,5 +305,91 @@ void main() {
       expect(tester.getSemantics(chip), isSemantics(hasTapAction: true));
       semantics.dispose();
     });
+  });
+
+  group('lembra as escolhas', () {
+    const key = 'library.view.v1';
+    final games = [
+      testGame('Hades', genre: 'Ação', platform: 'PC'),
+      testGame('Celeste', genre: 'Plataforma', platform: 'Switch'),
+      testGame('Balatro', platform: 'PC'),
+    ];
+
+    /// Abre o app do zero, como se ele tivesse sido fechado antes.
+    Future<void> openApp(WidgetTester tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      final library = LibraryController(MemoryGameStore(games));
+      await library.load();
+      await tester.pumpWidget(
+        MyApp(
+          key: UniqueKey(),
+          library: library,
+          catalog: RawgClient(apiKey: ''),
+          libraryView: LibraryViewStore(prefs),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<Object?> savedView() async {
+      final prefs = await SharedPreferences.getInstance();
+      return jsonDecode(prefs.getString(key)!);
+    }
+
+    testWidgets('ordenação e filtros voltam, a busca não', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await openApp(tester);
+      await tester.tap(find.byTooltip('Ordenar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nome (A a Z)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Filtrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('PC, 2 jogos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver 2 jogos'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'hades');
+      await tester.pumpAndSettle();
+
+      await openApp(tester);
+      expect(find.bySemanticsLabel('Remover filtro PC'), findsOneWidget);
+      expect(find.text('Celeste'), findsNothing);
+      // Em ordem de nome, Balatro vem antes de Hades.
+      expect(
+        tester.getTopLeft(find.text('Balatro')).dx,
+        lessThan(tester.getTopLeft(find.text('Hades')).dx),
+      );
+    });
+
+    testWidgets('opção salva que não existe mais é esquecida', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        key: jsonEncode({
+          'sort': 'nome',
+          'platforms': ['Mobile'],
+          'genres': ['Ação', 'Luta'],
+          'tags': ['Curto'],
+        }),
+      });
+      await openApp(tester);
+      expect(find.text('Hades'), findsOneWidget);
+      expect(find.byTooltip('Filtrar, 1 filtro ligado'), findsOneWidget);
+      expect(await savedView(), {
+        'sort': 'nome',
+        'platforms': <Object>[],
+        'genres': ['Ação'],
+        'tags': <Object>[],
+      });
+    });
+
+    for (final broken in ['{', '[]', '"x"', '{"sort":7,"genres":{"a":1}}']) {
+      testWidgets('dado salvo inválido vira o padrão: $broken', (tester) async {
+        SharedPreferences.setMockInitialValues({key: broken});
+        await openApp(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.byTooltip('Filtrar'), findsOneWidget);
+        expect(find.bySemanticsLabel('Todos, 3'), findsOneWidget);
+      });
+    }
   });
 }

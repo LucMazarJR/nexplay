@@ -3,6 +3,7 @@ import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
+import 'package:nexplay/features/library/data/library_view_store.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
@@ -27,13 +28,28 @@ class _GameLibraryState extends State<GameLibrary> {
   LibrarySort _sort = LibrarySort.recentes;
 
   @override
+  void initState() {
+    super.initState();
+    final saved = LibraryViewScope.read(context)?.load();
+    if (saved == null) return;
+    _sort = saved.sort;
+    _filter = saved.filter;
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Roda ao abrir a tela e sempre que a biblioteca muda.
     if (_filter.isEmpty) return;
     final games = LibraryScope.of(context).games;
-    _filter = _filter.keepOnly(LibraryFilterOptions.from(games));
+    final kept = _filter.keepOnly(LibraryFilterOptions.from(games));
+    if (kept.count == _filter.count) return;
+    _filter = kept;
+    _saveView();
   }
+
+  void _saveView() =>
+      LibraryViewScope.read(context)?.save((sort: _sort, filter: _filter));
 
   @override
   void dispose() {
@@ -77,7 +93,10 @@ class _GameLibraryState extends State<GameLibrary> {
     }
   }
 
-  void _setFilter(LibraryFilter filter) => setState(() => _filter = filter);
+  void _setFilter(LibraryFilter filter) {
+    setState(() => _filter = filter);
+    _saveView();
+  }
 
   void _clearSearch() {
     _searchController.clear();
@@ -144,7 +163,9 @@ class _GameLibraryState extends State<GameLibrary> {
         ),
       ),
     );
-    if (picked != null) setState(() => _sort = picked);
+    if (picked == null || !mounted) return;
+    setState(() => _sort = picked);
+    _saveView();
   }
 
   @override

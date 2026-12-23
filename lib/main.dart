@@ -5,6 +5,7 @@ import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/home/home_shell.dart';
 import 'package:nexplay/features/library/data/game_store.dart';
 import 'package:nexplay/features/library/data/library_seed.dart';
+import 'package:nexplay/features/library/data/library_view_store.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,14 +22,28 @@ Future<void> main() async {
   final library = LibraryController(store);
   await library.load();
 
-  runApp(MyApp(library: library, catalog: RawgClient.fromEnvironment()));
+  runApp(
+    MyApp(
+      library: library,
+      catalog: RawgClient.fromEnvironment(),
+      libraryView: LibraryViewStore(prefs),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, required this.library, required this.catalog});
+  const MyApp({
+    super.key,
+    required this.library,
+    required this.catalog,
+    this.libraryView,
+  });
 
   final LibraryController library;
   final RawgClient catalog;
+
+  /// Lembra a ordenação e os filtros da Biblioteca (opcional).
+  final LibraryViewStore? libraryView;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +60,7 @@ class MyApp extends StatelessWidget {
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const HomeShell(),
+          home: LibraryViewScope(store: libraryView, child: const HomeShell()),
         ),
       ),
     );
