@@ -202,6 +202,18 @@ void main() {
       expect(find.text('4 jogos na sua coleção'), findsOneWidget);
     });
 
+    testWidgets('a busca acompanha a edição do jogo', (tester) async {
+      final library = await pumpApp(tester, games: games);
+      await tester.enterText(find.byType(TextField).first, 'estrategia');
+      await tester.pumpAndSettle();
+      expect(find.text('Balatro'), findsNothing);
+
+      final balatro = library.byId('balatro')!;
+      await library.update(balatro.copyWith(genre: 'Estratégia'));
+      await tester.pumpAndSettle();
+      expect(find.text('Balatro'), findsOneWidget);
+    });
+
     testWidgets('lista vazia oferece limpar busca e filtros', (tester) async {
       await pumpApp(tester, games: games);
       await openFilters(tester);

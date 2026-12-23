@@ -22,6 +22,12 @@ class GameLibrary extends StatefulWidget {
 
 class _GameLibraryState extends State<GameLibrary> {
   final _searchController = TextEditingController();
+
+  /// Tirar os acentos de centenas de jogos a cada letra digitada é lento, então
+  /// guardamos o texto pronto. Ele some junto com o jogo: ao editar, o jogo é
+  /// outro objeto e o texto é refeito.
+  final _searchTexts = Expando<String>();
+
   GameStatus? _status;
   String _query = '';
   LibraryFilter _filter = const LibraryFilter();
@@ -63,11 +69,14 @@ class _GameLibraryState extends State<GameLibrary> {
     return all.where((g) {
       if (!filter.matches(g)) return false;
       if (query.isEmpty) return true;
-      return normalize(g.name).contains(query) ||
-          normalize(g.genre ?? '').contains(query) ||
-          g.tags.any((t) => normalize(t).contains(query));
+      return _searchTextOf(g).contains(query);
     }).toList();
   }
+
+  /// Nome, gênero e tags sem acento, um por linha.
+  String _searchTextOf(Game game) => _searchTexts[game] ??= normalize(
+    [game.name, ?game.genre, ...game.tags].join('\n'),
+  );
 
   List<Game> _withStatus(List<Game> games) => _status == null
       ? games
