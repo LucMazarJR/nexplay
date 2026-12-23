@@ -222,6 +222,7 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
       coverPath: _coverPath,
       rawgId: source?.rawgId,
       playtimeHours: source?.playtimeHours,
+      lastPlayedAt: source?.lastPlayedAt,
     );
 
     final navigator = Navigator.of(context);

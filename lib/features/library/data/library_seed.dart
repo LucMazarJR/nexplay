@@ -78,4 +78,5 @@ Game _withRawgData(Game game, Game rawg) => Game(
   coverPath: game.coverPath,
   rawgId: rawg.rawgId,
   playtimeHours: game.playtimeHours ?? rawg.playtimeHours,
+  lastPlayedAt: game.lastPlayedAt,
 );

@@ -63,7 +63,15 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> update(Game game) async {
-    _games = [for (final g in _games) g.id == game.id ? game : g];
+    // Passar para Jogando conta como ter jogado hoje, venha a mudança do
+    // detalhe, do formulário ou do Descobrir.
+    final started =
+        game.status == GameStatus.jogando &&
+        byId(game.id)?.status != GameStatus.jogando;
+    final updated = started
+        ? game.copyWith(lastPlayedAt: DateTime.now())
+        : game;
+    _games = [for (final g in _games) g.id == game.id ? updated : g];
     await _persist();
   }
 
@@ -76,6 +84,22 @@ class LibraryController extends ChangeNotifier {
     final game = byId(id);
     if (game == null || game.status == status) return;
     await update(game.copyWith(status: status));
+  }
+
+  /// Registra que a pessoa jogou hoje, sem mexer no status.
+  Future<void> markPlayed(String id) async {
+    final game = byId(id);
+    if (game == null) return;
+    await update(game.copyWith(lastPlayedAt: DateTime.now()));
+  }
+
+  /// "Jogar agora": vai para Jogando (se já não estiver) e marca o dia.
+  Future<void> playNow(String id) async {
+    final game = byId(id);
+    if (game == null) return;
+    await update(
+      game.copyWith(status: GameStatus.jogando, lastPlayedAt: DateTime.now()),
+    );
   }
 
   Future<void> setRating(String id, int rating) async {

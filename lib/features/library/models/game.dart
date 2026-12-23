@@ -41,6 +41,7 @@ class Game {
     this.coverPath,
     this.rawgId,
     this.playtimeHours,
+    this.lastPlayedAt,
   });
 
   final String id;
@@ -78,11 +79,26 @@ class Game {
   /// Tempo médio para jogar, em horas (RAWG).
   final int? playtimeHours;
 
+  /// Última vez que a pessoa jogou. Nulo quando ela nunca registrou.
+  final DateTime? lastPlayedAt;
+
   bool get hasRating => status == GameStatus.finalizado && rating != null;
 
   /// Plataforma para exibir: a escolhida ou, se só existir uma, essa.
   String? get displayPlatform =>
       platform ?? (platforms.length == 1 ? platforms.first : null);
+
+  /// Dias de calendário desde a última vez que jogou: ontem à noite já é 1.
+  int? daysSincePlayed({DateTime? now}) {
+    final played = lastPlayedAt;
+    if (played == null) return null;
+    final today = now ?? DateTime.now();
+    return DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(played.year, played.month, played.day)).inDays;
+  }
 
   /// "Metroidvania · Switch"
   String get meta => [genre, displayPlatform].whereType<String>().join(' · ');
@@ -102,6 +118,7 @@ class Game {
     String? coverUrl,
     String? coverPath,
     int? playtimeHours,
+    DateTime? lastPlayedAt,
   }) {
     return Game(
       id: id,
@@ -121,6 +138,7 @@ class Game {
       coverPath: coverPath ?? this.coverPath,
       rawgId: rawgId,
       playtimeHours: playtimeHours ?? this.playtimeHours,
+      lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
     );
   }
 
@@ -142,6 +160,7 @@ class Game {
     'coverPath': coverPath,
     'rawgId': rawgId,
     'playtimeHours': playtimeHours,
+    'lastPlayedAt': lastPlayedAt?.toIso8601String(),
   };
 
   factory Game.fromJson(Map<String, dynamic> json) {
@@ -164,6 +183,7 @@ class Game {
       coverPath: json['coverPath'] as String?,
       rawgId: (json['rawgId'] as num?)?.toInt(),
       playtimeHours: (json['playtimeHours'] as num?)?.toInt(),
+      lastPlayedAt: DateTime.tryParse(json['lastPlayedAt'] as String? ?? ''),
     );
   }
 

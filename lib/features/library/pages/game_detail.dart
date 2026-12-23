@@ -275,6 +275,12 @@ class _GameDetailPageState extends State<GameDetailPage> {
         ),
         _InfoRow('Gênero', game.genre ?? ''),
         _InfoRow('Adicionado', formatShortDate(game.addedAt)),
+        // Na fila e sem registro, a linha não teria o que dizer.
+        if (game.status != GameStatus.novo || game.lastPlayedAt != null)
+          _LastPlayedRow(
+            game: game,
+            onPlayed: () => library.markPlayed(game.id),
+          ),
         if (game.tags.isNotEmpty) ...[
           const SizedBox(height: 24),
           const SectionLabel('Tags'),
@@ -504,20 +510,51 @@ class _RatingCard extends StatelessWidget {
   }
 }
 
+/// "Última vez      12 set.      Joguei hoje".
+class _LastPlayedRow extends StatelessWidget {
+  const _LastPlayedRow({required this.game, required this.onPlayed});
+
+  final Game game;
+  final VoidCallback onPlayed;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = game.daysSincePlayed();
+    final playedToday = days != null && days <= 0;
+    final value = switch (days) {
+      null => 'Sem registro',
+      <= 0 => 'Hoje',
+      1 => 'Ontem',
+      _ => formatShortDate(game.lastPlayedAt!),
+    };
+    return _InfoRow(
+      'Última vez',
+      value,
+      action: playedToday
+          ? null
+          : TextButton(onPressed: onPlayed, child: const Text('Joguei hoje')),
+    );
+  }
+}
+
 /// "Plataforma      PC". Some quando não há valor.
 class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
+  const _InfoRow(this.label, this.value, {this.action});
 
   final String label;
   final String value;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     if (value.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      // O botão já tem a altura de toque; o respiro extra sobraria.
+      padding: EdgeInsets.symmetric(vertical: action == null ? 5 : 0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: action == null
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           SizedBox(
             width: 112,
@@ -527,6 +564,7 @@ class _InfoRow extends StatelessWidget {
             ),
           ),
           Expanded(child: Text(value, style: const TextStyle(fontSize: 15))),
+          ?action,
         ],
       ),
     );
