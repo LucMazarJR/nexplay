@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
+import 'package:nexplay/features/catalog/pages/catalog_grid_page.dart';
 import 'package:nexplay/features/catalog/state/catalog_feed.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_card.dart';
 
@@ -26,6 +27,14 @@ class _CatalogShelfState extends State<CatalogShelf> {
     if (widget.feed.games.isEmpty) widget.feed.loadMore();
   }
 
+  void _openAll() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogGridPage(title: widget.title, feed: widget.feed),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -35,8 +44,17 @@ class _CatalogShelfState extends State<CatalogShelf> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
-              child: SectionLabel(widget.title),
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+              child: SectionLabel(
+                widget.title,
+                trailing: TextButton(
+                  onPressed: _openAll,
+                  child: Text(
+                    'Ver tudo',
+                    semanticsLabel: 'Ver tudo em ${widget.title}',
+                  ),
+                ),
+              ),
             ),
             _buildContent(context),
           ],

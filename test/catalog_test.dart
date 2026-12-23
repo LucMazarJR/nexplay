@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
+import 'package:nexplay/features/catalog/state/catalog_feed.dart';
 import 'package:nexplay/features/library/models/game.dart';
 
 import 'helpers.dart';
@@ -357,6 +358,149 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).hitTestable().first,
       );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('grade do "Ver tudo"', () {
+    /// Três páginas de 30 jogos; com filtro de gênero, uma página de 1 jogo.
+    Future<http.Response> pages(Map<String, String> params) async {
+      if (params.containsKey('genres')) {
+        return jsonResponse({
+          'results': [rawgGame(999, 'Jogo filtrado')],
+        });
+      }
+      final page = int.parse(params['page']!);
+      return jsonResponse({
+        'next': page < 3 ? 'https://api.rawg.io/api/games?page=x' : null,
+        'results': [
+          for (var i = 1; i <= 30; i++) rawgGame(page * 100 + i, 'J$page-$i'),
+        ],
+      });
+    }
+
+    Future<void> openGrid(WidgetTester tester) async {
+      await tester.tap(find.text('Buscar'));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('Ver tudo').first);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    Iterable<String?> pagesAsked(List<Uri> calls) => calls
+        .where((c) => c.queryParameters['dates'] == '2025-12-23,2026-12-23')
+        .map((c) => c.queryParameters['page']);
+
+    testWidgets('continua da fileira e carrega mais ao rolar', (tester) async {
+      final calls = <Uri>[];
+      await pumpApp(tester, catalog: fakeRawg(calls, pages));
+      await openGrid(tester);
+      expect(find.text('J1-1'), findsOneWidget);
+      expect(pagesAsked(calls), ['1']);
+
+      final grid = find.byType(CustomScrollView).hitTestable();
+      for (var i = 0; i < 20; i++) {
+        await tester.drag(grid, const Offset(0, -500));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('J3-30'), findsOneWidget);
+      expect(pagesAsked(calls), ['1', '2', '3']);
+    });
+
+    testWidgets('filtra e volta ao limpar, sem repetir a requisição', (
+      tester,
+    ) async {
+      final calls = <Uri>[];
+      await pumpApp(tester, catalog: fakeRawg(calls, pages));
+      await openGrid(tester);
+
+      Future<void> settle() async {
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await tester.tap(find.byTooltip('Filtros'));
+      await settle();
+      await tester.ensureVisible(find.text('RPG'));
+      await tester.tap(find.text('RPG'));
+      await tester.tap(find.text('Ver jogos'));
+      await settle();
+      expect(find.text('Jogo filtrado'), findsOneWidget);
+      expect(find.text('J1-1'), findsNothing);
+      expect(find.text('RPG · Últimos 12 meses'), findsOneWidget);
+
+      final before = calls.length;
+      await tester.tap(find.text('Limpar filtros'));
+      await settle();
+      expect(find.text('J1-1'), findsOneWidget);
+      expect(calls, hasLength(before));
+    });
+
+    test('erro ao carregar mais espera o "Tentar de novo"', () async {
+      final calls = <Uri>[];
+      var falhar = false;
+      final feed = CatalogFeed(
+        fakeRawg(calls, (params) async {
+          if (falhar) throw http.ClientException('sem rede');
+          return pages(params);
+        }),
+        const CatalogFilters(),
+      );
+      await feed.loadMore();
+      falhar = true;
+      await feed.loadMore();
+      await feed.loadMore();
+      expect(feed.error, isNotNull);
+      expect(feed.games, hasLength(30));
+      expect(calls, hasLength(2));
+
+      falhar = false;
+      await feed.retry();
+      expect(feed.games, hasLength(60));
+      expect(calls.last.queryParameters['page'], '2');
+    });
+
+    test('para de pedir quando só vêm jogos sem capa', () async {
+      final calls = <Uri>[];
+      final feed = CatalogFeed(
+        fakeRawg(
+          calls,
+          (_) async => jsonResponse({
+            'next': 'https://api.rawg.io/api/games?page=x',
+            'results': [rawgGame(1, 'Sem capa')..remove('background_image')],
+          }),
+        ),
+        const CatalogFilters(),
+      );
+      await feed.loadMore();
+      expect(feed.hasMore, isFalse);
+      expect(calls, hasLength(3));
+    });
+
+    testWidgets('grade e filtros aguentam fonte grande', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, catalog: fakeRawg([], pages));
+      await tester.tap(find.text('Buscar'));
+      await tester.pump();
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Ver tudo').first,
+        200,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+      await tester.ensureVisible(find.text('Ver tudo').first);
+      await tester.pump();
+      await tester.tap(find.text('Ver tudo').first);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('J1-1'), findsOneWidget);
+      await tester.tap(find.byTooltip('Filtros'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Ver jogos'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
