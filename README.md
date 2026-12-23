@@ -55,4 +55,4 @@ Veja [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Créditos
 
 - Dados de jogos: [RAWG](https://rawg.io).
-- Fontes: DM Sans e Bricolage Grotesque (SIL Open Font License, licenças em `assets/fonts`).
+- Fontes: Barlow e Barlow Condensed (SIL Open Font License, licenças em `assets/fonts`).

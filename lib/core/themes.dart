@@ -4,8 +4,8 @@ import 'package:nexplay/core/app_colors.dart';
 abstract final class AppTheme {
   static const Color _seed = AppColors.accent;
 
-  static const String bodyFont = 'DM Sans';
-  static const String displayFont = 'Bricolage Grotesque';
+  static const String bodyFont = 'Barlow';
+  static const String displayFont = 'Barlow Condensed';
 
   static ColorScheme get _colorScheme =>
       ColorScheme.fromSeed(
@@ -37,16 +37,22 @@ abstract final class AppTheme {
       fontFamily: bodyFont,
       scaffoldBackgroundColor: AppColors.background,
     );
+    // O padrão do Material espaça as letras; a Barlow fica melhor sem isso.
+    final text = base.textTheme.apply(
+      bodyColor: AppColors.text,
+      displayColor: AppColors.text,
+    );
 
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide.none,
     );
 
     return base.copyWith(
-      textTheme: base.textTheme.apply(
-        bodyColor: AppColors.text,
-        displayColor: AppColors.text,
+      textTheme: text.copyWith(
+        bodyLarge: text.bodyLarge?.copyWith(letterSpacing: 0),
+        bodyMedium: text.bodyMedium?.copyWith(letterSpacing: 0),
+        bodySmall: text.bodySmall?.copyWith(letterSpacing: 0),
       ),
       iconTheme: const IconThemeData(color: AppColors.text),
       dividerColor: AppColors.border,
@@ -71,11 +77,13 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 80,
+        height: 68,
         backgroundColor: AppColors.navBar,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.accentContainer,
-        indicatorShape: const StadiumBorder(),
+        indicatorColor: Colors.transparent,
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontFamily: bodyFont,
@@ -92,7 +100,7 @@ abstract final class AppTheme {
           (states) => IconThemeData(
             size: 22,
             color: states.contains(WidgetState.selected)
-                ? AppColors.accentText
+                ? AppColors.accent
                 : AppColors.textMuted,
           ),
         ),
@@ -105,7 +113,7 @@ abstract final class AppTheme {
           disabledForegroundColor: AppColors.accentMuted,
           minimumSize: const Size.fromHeight(54),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
             fontFamily: bodyFont,
@@ -120,7 +128,7 @@ abstract final class AppTheme {
           minimumSize: const Size.fromHeight(50),
           side: const BorderSide(color: AppColors.borderStrong),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
             fontFamily: bodyFont,
@@ -148,7 +156,7 @@ abstract final class AppTheme {
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
@@ -156,18 +164,18 @@ abstract final class AppTheme {
         showDragHandle: true,
         dragHandleColor: AppColors.borderStrong,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: AppColors.surfaceHigh,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -178,7 +186,7 @@ abstract final class AppTheme {
           color: AppColors.text,
         ),
         actionTextColor: AppColors.accentSoft,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.accent,
@@ -192,8 +200,7 @@ abstract final class AppText {
   static const TextStyle pageTitle = TextStyle(
     fontFamily: AppTheme.displayFont,
     fontWeight: FontWeight.w700,
-    fontSize: 32,
-    letterSpacing: -0.5,
+    fontSize: 36,
     height: 1.1,
     color: AppColors.text,
   );
@@ -204,10 +211,9 @@ abstract final class AppText {
   );
 
   static const TextStyle sectionLabel = TextStyle(
-    fontSize: 12.5,
+    fontSize: 16,
     fontWeight: FontWeight.w600,
-    letterSpacing: 1,
-    color: AppColors.textMuted,
+    color: AppColors.text,
   );
 
   static const TextStyle fieldLabel = TextStyle(

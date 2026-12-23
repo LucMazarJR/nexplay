@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 
-/// Título pequeno em caixa alta usado nas seções ("STATUS", "TAGS"...).
+/// Título das seções ("Status", "Tags"...).
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.trailing});
 
@@ -13,7 +13,7 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = Semantics(
       header: true,
-      child: Text(text.toUpperCase(), style: AppText.sectionLabel),
+      child: Text(text, style: AppText.sectionLabel),
     );
     if (trailing == null) return label;
     return Row(
@@ -23,6 +23,84 @@ class SectionLabel extends StatelessWidget {
         Expanded(child: label),
         trailing!,
       ],
+    );
+  }
+}
+
+/// Abas de texto com um traço embaixo da escolhida.
+class TextTabs<T> extends StatelessWidget {
+  const TextTabs({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+
+  /// Valor, nome e quantidade (opcional) de cada aba.
+  final List<(T, String, int?)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          for (final (index, (option, label, count)) in options.indexed) ...[
+            if (index > 0) const SizedBox(width: 20),
+            _tab(option, label, count),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tab(T option, String label, int? count) {
+    final selected = option == value;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: count == null ? label : '$label, $count',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => onChanged(option),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                width: 2,
+                color: selected ? AppColors.accent : Colors.transparent,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.text : AppColors.textMuted,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 5),
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textFaint,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -47,7 +125,7 @@ class TagPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(height / 2),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -92,37 +170,6 @@ class RawgCredit extends StatelessWidget {
   }
 }
 
-/// Caixa com fundo e borda padrão do app.
-class SurfaceBox extends StatelessWidget {
-  const SurfaceBox({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.radius = 16,
-    this.color = AppColors.surface,
-    this.borderColor = AppColors.border,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double radius;
-  final Color color;
-  final Color borderColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor),
-      ),
-      child: child,
-    );
-  }
-}
-
 /// Mensagem centralizada para listas vazias ou erros.
 class EmptyMessage extends StatelessWidget {
   const EmptyMessage({
@@ -145,15 +192,7 @@ class EmptyMessage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.accentContainer,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(icon, color: AppColors.accentText, size: 30),
-          ),
+          Icon(icon, color: AppColors.textFaint, size: 40),
           const SizedBox(height: 16),
           Text(
             title,

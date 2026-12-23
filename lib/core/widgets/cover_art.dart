@@ -7,18 +7,18 @@ import 'package:nexplay/core/themes.dart';
 typedef CoverColors = ({Color background, Color foreground});
 
 const List<CoverColors> _palette = [
-  (background: Color(0xFF2B3A55), foreground: Color(0xFF8FA7D6)),
-  (background: Color(0xFF5B2A4E), foreground: Color(0xFFE59AC8)),
-  (background: Color(0xFF2F4A2A), foreground: Color(0xFFA6D68B)),
-  (background: Color(0xFF5A2320), foreground: Color(0xFFF08A6E)),
-  (background: Color(0xFF4A3A1E), foreground: Color(0xFFE8C27A)),
-  (background: Color(0xFF1F4547), foreground: Color(0xFF7FD4CF)),
-  (background: Color(0xFF3A3328), foreground: Color(0xFFD9C29A)),
-  (background: Color(0xFF3B2C55), foreground: Color(0xFFB9A3F0)),
-  (background: Color(0xFF21434F), foreground: Color(0xFF8CCFE0)),
-  (background: Color(0xFF2E4A3C), foreground: Color(0xFF9FDDB8)),
-  (background: Color(0xFF1E3556), foreground: Color(0xFF8DB6F0)),
-  (background: Color(0xFF4A3348), foreground: Color(0xFFE3A9D5)),
+  (background: Color(0xFFB9402C), foreground: Color(0xFFFFE3D6)),
+  (background: Color(0xFF1F5A7A), foreground: Color(0xFFCFE9F5)),
+  (background: Color(0xFF2E6B4F), foreground: Color(0xFFD3F0DF)),
+  (background: Color(0xFFD9A12B), foreground: Color(0xFF2B1D02)),
+  (background: Color(0xFF5A3E85), foreground: Color(0xFFE4D8F7)),
+  (background: Color(0xFF8C2F4B), foreground: Color(0xFFFBD5E0)),
+  (background: Color(0xFF3D4A57), foreground: Color(0xFFDCE4EB)),
+  (background: Color(0xFFA85424), foreground: Color(0xFFFFE6D2)),
+  (background: Color(0xFF206B6B), foreground: Color(0xFFCFF1EE)),
+  (background: Color(0xFF6B6A2B), foreground: Color(0xFFF2F0C4)),
+  (background: Color(0xFF2C3E8C), foreground: Color(0xFFD6DDFB)),
+  (background: Color(0xFF7A4A32), foreground: Color(0xFFF5DDCF)),
 ];
 
 const Set<String> _ignoredWords = {
@@ -75,7 +75,7 @@ class CoverArt extends StatelessWidget {
     required this.title,
     this.imageUrl,
     this.imagePath,
-    this.radius = 16,
+    this.radius = 6,
     this.monoSize,
     this.monoOnTop = false,
   });
@@ -144,42 +144,13 @@ class _GeneratedCover extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 168.0;
-        final h = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : w * 4 / 3;
-        final fontSize = monoSize ?? w * 0.345;
-        final circle = w * 0.9;
-        final diamond = w * 0.5;
+        final fontSize = monoSize ?? w * 0.5;
 
         return ColoredBox(
           color: colors.background,
           child: Stack(
             clipBehavior: Clip.hardEdge,
             children: [
-              Positioned(
-                right: -w * 0.26,
-                top: -w * 0.21,
-                child: Container(
-                  width: circle,
-                  height: circle,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0x12FFFFFF),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: -w * 0.15,
-                bottom: h * 0.24,
-                child: Transform.rotate(
-                  angle: 0.785398,
-                  child: Container(
-                    width: diamond,
-                    height: diamond,
-                    color: const Color(0x24000000),
-                  ),
-                ),
-              ),
               Positioned(
                 left: w * 0.075,
                 top: monoOnTop ? w * 0.07 : null,
@@ -192,7 +163,6 @@ class _GeneratedCover extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       fontSize: fontSize,
                       height: 1,
-                      letterSpacing: -fontSize * 0.04,
                       color: colors.foreground,
                     ),
                   ),
