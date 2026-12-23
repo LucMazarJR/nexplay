@@ -99,31 +99,79 @@ class CoverArt extends StatelessWidget {
       monoOnTop: monoOnTop,
     );
 
-    Widget child = generated;
     final path = imagePath;
     final url = imageUrl;
+    ImageProvider? image;
     if (path != null && path.isNotEmpty) {
-      child = Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => generated,
-      );
+      image = FileImage(File(path));
     } else if (url != null && url.isNotEmpty) {
-      child = Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => generated,
-        frameBuilder: (context, image, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded || frame != null) return image;
-          return generated;
-        },
-      );
+      image = NetworkImage(url);
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: SizedBox.expand(child: child),
+      child: SizedBox.expand(
+        child: image == null
+            ? generated
+            : _CoverImage(image: image, placeholder: generated),
+      ),
     );
+  }
+}
+
+/// Lado máximo, em dp, de uma capa pequena (grade, listas, miniaturas).
+const double _smallCoverSide = 180;
+
+/// Imagem da capa. As capas pequenas usam uma versão reduzida: decodificar a
+/// imagem inteira (1920x1080 no RAWG) gastaria uns 8 MB para cada uma.
+class _CoverImage extends StatelessWidget {
+  const _CoverImage({required this.image, required this.placeholder});
+
+  final ImageProvider image;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    // Com o dobro do lado, a imagem cobre a capa sem perder nitidez mesmo sendo
+    // bem mais larga (ou mais alta) que ela, até 2:1. O tamanho é o mesmo para
+    // toda capa pequena, então elas dividem a imagem em memória.
+    final side = (_smallCoverSide * 2 * MediaQuery.devicePixelRatioOf(context))
+        .round();
+    final reduced = ResizeImage(
+      image,
+      width: side,
+      height: side,
+      policy: ResizeImagePolicy.fit,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isSmall = constraints.biggest.longestSide <= _smallCoverSide;
+        return Image(
+          image: isSmall ? reduced : image,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => placeholder,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            if (wasSynchronouslyLoaded || frame != null) return child;
+            // Ao abrir um jogo, a capa da grade aparece até a grande carregar.
+            if (!isSmall && _isLoaded(reduced)) {
+              return Image(image: reduced, fit: BoxFit.cover);
+            }
+            return placeholder;
+          },
+        );
+      },
+    );
+  }
+
+  /// A imagem já está pronta na memória?
+  static bool _isLoaded(ImageProvider image) {
+    var loaded = false;
+    // Para arquivo e rede a chave sai na hora, sem esperar o Future.
+    image.obtainKey(ImageConfiguration.empty).then((key) {
+      loaded = PaintingBinding.instance.imageCache.statusForKey(key).keepAlive;
+    });
+    return loaded;
   }
 }
 
