@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
-import 'package:nexplay/features/discover/pages/discover_page.dart';
+import 'package:nexplay/features/pick/pages/pick_page.dart';
 import 'package:nexplay/features/library/pages/game_library.dart';
 import 'package:nexplay/features/search/pages/smart_search_page.dart';
 
@@ -23,7 +23,7 @@ class _HomeShellState extends State<HomeShell> {
         index: _index,
         children: [
           const GameLibrary(),
-          const DiscoverPage(),
+          const PickPage(),
           SmartSearchPage(visible: _index == 2),
         ],
       ),
@@ -43,7 +43,7 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.style_outlined),
               selectedIcon: Icon(Icons.style_rounded),
-              label: 'Descobrir',
+              label: 'Escolher',
             ),
             NavigationDestination(
               icon: Icon(Icons.search_rounded),

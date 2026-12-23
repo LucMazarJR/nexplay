@@ -12,7 +12,7 @@ enum GameStatus {
   continuar('Continuar', AppColors.statusContinuar),
   finalizado('Finalizado', AppColors.statusFinalizado),
 
-  /// Desistiu: some do Descobrir e ensina o que não recomendar.
+  /// Desistiu: some do Escolher e ensina o que não recomendar.
   larguei('Larguei', AppColors.statusLarguei);
 
   const GameStatus(this.label, this.color);
@@ -258,7 +258,7 @@ class Game {
       DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 }
 
-/// Registro de um gesto no Descobrir. O recomendador aprende com eles.
+/// Registro de um gesto no Escolher. O recomendador aprende com eles.
 @immutable
 class SwipeSignal {
   const SwipeSignal({

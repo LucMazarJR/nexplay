@@ -142,7 +142,7 @@ class Recommender {
   /// Do mais recente para o mais antigo. Vazio quando não é para variar.
   final List<_Recent> _recent = [];
 
-  /// O jogo de que o Descobrir está tentando variar, se houver.
+  /// O jogo de que o Escolher está tentando variar, se houver.
   Game? get varyingFrom => _recent.firstOrNull?.game;
 
   void _countFeatures(List<Game> library) {

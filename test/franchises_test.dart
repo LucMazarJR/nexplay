@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nexplay/features/discover/franchises.dart';
+import 'package:nexplay/features/pick/franchises.dart';
 import 'package:nexplay/features/library/models/game.dart';
 
 import 'helpers.dart';

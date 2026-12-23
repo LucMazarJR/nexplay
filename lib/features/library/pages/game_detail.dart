@@ -8,7 +8,7 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/pages/add_game_manual_page.dart';
-import 'package:nexplay/features/discover/discover_filter.dart';
+import 'package:nexplay/features/pick/pick_filter.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';

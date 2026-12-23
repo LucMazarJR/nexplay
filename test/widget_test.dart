@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Sua biblioteca está vazia'), findsOneWidget);
   });
 
-  testWidgets('descobrir: "Quero jogar" tira o jogo da fila', (tester) async {
+  testWidgets('escolher: "Quero jogar" tira o jogo da fila', (tester) async {
     final library = await pumpApp(
       tester,
       games: [
@@ -150,7 +150,7 @@ void main() {
       ],
     );
 
-    await tester.tap(find.text('Descobrir'));
+    await tester.tap(find.text('Escolher'));
     await tester.pumpAndSettle();
 
     // O que combina com o que a pessoa já gostou aparece primeiro.
@@ -294,10 +294,10 @@ void main() {
       expect(find.text('1 jogo na sua coleção'), findsOneWidget);
     });
 
-    testWidgets('descobrir: "Quero" adiciona um jogo novo', (tester) async {
+    testWidgets('escolher: "Quero" adiciona um jogo novo', (tester) async {
       final library = await pumpApp(tester, catalog: fakeRawg([]));
 
-      await tester.tap(find.text('Descobrir'));
+      await tester.tap(find.text('Escolher'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Jogos novos'));
       await tester.pumpAndSettle();
@@ -306,7 +306,7 @@ void main() {
       await tester.tap(find.byTooltip('Quero'));
       await tester.pumpAndSettle();
       expect(find.text('Boa escolha!'), findsOneWidget);
-      await tester.tap(find.text('Continuar descobrindo'));
+      await tester.tap(find.text('Ver mais jogos'));
       await tester.pumpAndSettle();
 
       expect(library.games.single.name, 'Hollow Knight');

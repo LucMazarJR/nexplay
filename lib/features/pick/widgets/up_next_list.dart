@@ -7,7 +7,7 @@ import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 
-/// A lista de Próximos: o que a pessoa separou no Descobrir, até escolher um
+/// A lista de Próximos: o que a pessoa separou no Escolher, até escolher um
 /// para jogar.
 class UpNextList extends StatelessWidget {
   const UpNextList({super.key, required this.games, required this.onPlay});

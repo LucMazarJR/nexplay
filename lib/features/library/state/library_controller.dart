@@ -75,7 +75,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// O que muda junto com o status, venha a mudança do detalhe, do formulário
-  /// ou do Descobrir.
+  /// ou do Escolher.
   Game _afterStatusChange(GameStatus? before, Game game) {
     if (game.status == before) return game;
     // Começar conta como ter jogado hoje. Parar também: até agora era ele que

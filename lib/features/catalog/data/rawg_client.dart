@@ -122,7 +122,7 @@ class RawgClient {
     };
   }
 
-  /// Lista jogos com filtros (usado no Descobrir e na Busca).
+  /// Lista jogos com filtros (usado no Escolher e na Busca).
   Future<List<CatalogGame>> browse({
     List<String> genreSlugs = const [],
     List<String> tagSlugs = const [],

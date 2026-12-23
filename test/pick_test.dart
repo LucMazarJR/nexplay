@@ -7,8 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
-import 'package:nexplay/features/discover/discover_filter.dart';
-import 'package:nexplay/features/discover/widgets/swipe_card.dart';
+import 'package:nexplay/features/pick/pick_filter.dart';
+import 'package:nexplay/features/pick/widgets/swipe_card.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
@@ -31,8 +31,8 @@ http.Response rawgResponse(List<Map<String, dynamic>> games) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Future<void> openDiscover(WidgetTester tester) async {
-  await tester.tap(find.text('Descobrir'));
+Future<void> openPick(WidgetTester tester) async {
+  await tester.tap(find.text('Escolher'));
   await tester.pumpAndSettle();
 }
 
@@ -97,7 +97,7 @@ void main() {
       tester,
       games: [testGame('Celeste'), testGame('Hades')],
     );
-    await openDiscover(tester);
+    await openPick(tester);
     final front = topCard(library);
     final next = library.games
         .map((g) => g.name)
@@ -128,7 +128,7 @@ void main() {
           for (var i = 0; i < 20; i++) testGame('$i jogo'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await chooseFilters(tester, ['RPG']);
 
       for (var i = 0; i < 15; i++) {
@@ -152,7 +152,7 @@ void main() {
         tester,
         games: [testGame('Celeste'), testGame('Hades')],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       final first = topCard(library);
       await skip(tester);
       await tester.tap(find.byTooltip('Sortear um jogo'));
@@ -164,7 +164,7 @@ void main() {
 
     testWidgets('com um jogo só não há o que sortear', (tester) async {
       await pumpApp(tester, games: [testGame('Celeste')]);
-      await openDiscover(tester);
+      await openPick(tester);
       await tester.tap(find.byTooltip('Sortear um jogo'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -177,7 +177,7 @@ void main() {
       final now = DateTime(2026, 12, 23);
       bool matches(LastPlayed lastPlayed, DateTime? played) {
         final game = testGame('Hades', status: GameStatus.continuar);
-        return DiscoverFilter(
+        return PickFilter(
           groups: const {DeckGroup.continuar},
           lastPlayed: lastPlayed,
         ).matches(
@@ -215,7 +215,7 @@ void main() {
           testGame('Sem dados'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       expect(find.text('O que jogar agora?'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Filtros'));
@@ -242,7 +242,7 @@ void main() {
 
     testWidgets('limpar pela folha', (tester) async {
       await pumpApp(tester, games: [testGame('Masmorra', genre: 'RPG')]);
-      await openDiscover(tester);
+      await openPick(tester);
       await chooseFilters(tester, ['PC']);
       expect(find.text('Nada com esses filtros'), findsOneWidget);
       await chooseFilters(tester, ['Limpar']);
@@ -259,7 +259,7 @@ void main() {
           startedGame('Sem Registro'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await chooseFilters(tester, ['Novos', 'Sem fim']);
       await chooseFilters(tester, ['Mais de 1 mês']);
       expect(topCard(library), 'Parado');
@@ -279,7 +279,7 @@ void main() {
 
     testWidgets('sem registro não inventa um tempo', (tester) async {
       await pumpApp(tester, games: [startedGame('Sem Registro')]);
-      await openDiscover(tester);
+      await openPick(tester);
       expect(
         find.text('Continuar, sem registro de quando você jogou'),
         findsOneWidget,
@@ -294,7 +294,7 @@ void main() {
           testGame('Uncharted', stores: ['PlayStation']),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await chooseFilters(tester, ['Já tenho']);
       expect(topCard(library), 'Portal');
       await chooseFilters(tester, ['Não tenho']);
@@ -316,7 +316,7 @@ void main() {
           }),
         ),
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await tester.tap(find.text('Jogos novos'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Filtros'));
@@ -351,7 +351,7 @@ void main() {
     );
     tester.view.physicalSize = const Size(360 * 3, 700 * 3);
     await tester.pumpAndSettle();
-    await openDiscover(tester);
+    await openPick(tester);
     await chooseFilters(tester, ['Já tenho', 'PlayStation', 'Estratégia']);
     expect(find.textContaining('Estratégia'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -379,7 +379,7 @@ void main() {
           ).copyWith(notes: 'Fazer o final verdadeiro'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       expect(find.text('Falta: Fazer o final verdadeiro'), findsOneWidget);
     });
 
@@ -395,7 +395,7 @@ void main() {
           testGame('Celeste'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       final seen = {topCard(library)};
       await skip(tester);
       seen.add(topCard(library));
@@ -416,7 +416,7 @@ void main() {
           testGame('Hades', status: GameStatus.jogando),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await like(tester);
       expect(library.byId('celeste')!.status, GameStatus.novo);
       expect(library.upNext.single.name, 'Celeste');
@@ -443,7 +443,7 @@ void main() {
           testGame('Hades', status: GameStatus.jogando),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await openUpNext(tester);
       await tester.tap(find.byTooltip('Jogar Celeste'));
       await tester.pumpAndSettle();
@@ -459,7 +459,7 @@ void main() {
         tester,
         games: [testGame('Celeste').copyWith(upNextAt: DateTime(2026, 12, 1))],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       expect(find.text('Nada para escolher'), findsOneWidget);
       await openUpNext(tester);
       await tester.tap(find.byTooltip('Tirar Celeste de Próximos'));
@@ -477,7 +477,7 @@ void main() {
         tester,
         games: [for (var i = 0; i < 12; i++) testGame('$i jogo')],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       final top = topCard(library);
 
       await library.add(testGame('Novato', genre: 'RPG'));
@@ -510,7 +510,7 @@ void main() {
         tester,
         games: [for (var i = 0; i < 5; i++) testGame('$i jogo')],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       final round = <String>[];
       for (var i = 0; i < 5; i++) {
         round.add(topCard(library));
@@ -527,7 +527,7 @@ void main() {
           testGame('Masmorra', genre: 'RPG', tags: ['Difícil']),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await skip(tester);
       expect(library.signals.single.genre, 'RPG');
       expect(library.signals.single.tags, ['Difícil']);
@@ -541,7 +541,7 @@ void main() {
             testGame('${i.toString().padLeft(3, '0')} jogo', platform: 'PC'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       expect(
         find.descendant(
           of: find.byType(SwipeCard),
@@ -591,7 +591,7 @@ void main() {
           testGame('Jogo 2', genre: 'Corrida'),
         ],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await tester.tap(find.text('Jogos novos'));
       await tester.pumpAndSettle();
 
@@ -623,7 +623,7 @@ void main() {
         catalog: catalog,
         games: [for (var i = 0; i < 20; i++) testGame('$i jogo')],
       );
-      await openDiscover(tester);
+      await openPick(tester);
       await tester.tap(find.text('Jogos novos'));
       await tester.pumpAndSettle();
       expect(find.text('Novidade'), findsOneWidget);
@@ -642,7 +642,7 @@ void main() {
         }),
       );
       await pumpApp(tester, catalog: catalog);
-      await openDiscover(tester);
+      await openPick(tester);
       await tester.tap(find.text('Jogos novos'));
       await tester.pump();
 

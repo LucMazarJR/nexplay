@@ -88,7 +88,7 @@ class CoverArt extends StatelessWidget {
   /// Tamanho da fonte das iniciais. Se nulo, é calculado pela largura.
   final double? monoSize;
 
-  /// Coloca as iniciais no topo (usado no card grande do Descobrir).
+  /// Coloca as iniciais no topo (usado no card grande do Escolher).
   final bool monoOnTop;
 
   @override

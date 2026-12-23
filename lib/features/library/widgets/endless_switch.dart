@@ -20,7 +20,7 @@ class EndlessSwitch extends StatelessWidget {
       onChanged: onChanged,
       title: const Text('Sem fim', style: TextStyle(fontSize: 15)),
       subtitle: const Text(
-        'O jogo não tem final. Ele volta a aparecer no Descobrir.',
+        'O jogo não tem final. Ele volta a aparecer em Escolher.',
         style: TextStyle(fontSize: 13.5, color: AppColors.textMuted),
       ),
     );

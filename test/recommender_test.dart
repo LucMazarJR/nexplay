@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
-import 'package:nexplay/features/discover/recommender.dart';
+import 'package:nexplay/features/pick/recommender.dart';
 import 'package:nexplay/features/library/models/game.dart';
 
 import 'helpers.dart';

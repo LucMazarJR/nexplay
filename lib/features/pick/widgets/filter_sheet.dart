@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/widgets/filters.dart';
-import 'package:nexplay/features/discover/discover_filter.dart';
+import 'package:nexplay/features/pick/pick_filter.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
 
-/// Folha de filtros dos cards. Fecha devolvendo o [DiscoverFilter] escolhido,
+/// Folha de filtros dos cards. Fecha devolvendo o [PickFilter] escolhido,
 /// ou nada se a pessoa desistir.
 class FilterSheet extends StatefulWidget {
   const FilterSheet({
@@ -14,7 +14,7 @@ class FilterSheet extends StatefulWidget {
     this.lastGame,
   });
 
-  final DiscoverFilter initial;
+  final PickFilter initial;
 
   /// Gêneros que existem na biblioteca.
   final List<String> genres;
@@ -38,7 +38,7 @@ class _FilterSheetState extends State<FilterSheet> {
   late String? _genre = widget.initial.genre;
   late bool _vary = widget.initial.vary;
 
-  DiscoverFilter get _filter => DiscoverFilter(
+  PickFilter get _filter => PickFilter(
     groups: _groups,
     lastPlayed: _lastPlayed,
     owned: _owned,
@@ -63,7 +63,7 @@ class _FilterSheetState extends State<FilterSheet> {
     _genre = null;
     _vary = true;
     if (widget.forQueue) {
-      _groups = DiscoverFilter.allGroups;
+      _groups = PickFilter.allGroups;
       _lastPlayed = LastPlayed.qualquer;
       _owned = null;
     }

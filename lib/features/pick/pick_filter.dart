@@ -38,10 +38,10 @@ enum LastPlayed {
   final int days;
 }
 
-/// Filtros escolhidos no Descobrir.
+/// Filtros escolhidos no Escolher.
 @immutable
-class DiscoverFilter {
-  const DiscoverFilter({
+class PickFilter {
+  const PickFilter({
     this.groups = allGroups,
     this.lastPlayed = LastPlayed.qualquer,
     this.owned,

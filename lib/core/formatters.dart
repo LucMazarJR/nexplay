@@ -20,7 +20,7 @@ String formatShortDate(DateTime date, {DateTime? now}) {
   return date.year == today.year ? base : '$base ${date.year}';
 }
 
-/// "há 3 semanas", "há 2 meses"... usado no Descobrir.
+/// "há 3 semanas", "há 2 meses"... usado no Escolher.
 String formatTimeAgo(DateTime date, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(date);
   final days = diff.inDays;

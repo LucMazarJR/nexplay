@@ -13,25 +13,25 @@ import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
-import 'package:nexplay/features/discover/discover_filter.dart';
-import 'package:nexplay/features/discover/franchises.dart';
-import 'package:nexplay/features/discover/recommender.dart';
-import 'package:nexplay/features/discover/widgets/filter_sheet.dart';
-import 'package:nexplay/features/discover/widgets/swipe_card.dart';
-import 'package:nexplay/features/discover/widgets/up_next_list.dart';
+import 'package:nexplay/features/pick/pick_filter.dart';
+import 'package:nexplay/features/pick/franchises.dart';
+import 'package:nexplay/features/pick/recommender.dart';
+import 'package:nexplay/features/pick/widgets/filter_sheet.dart';
+import 'package:nexplay/features/pick/widgets/swipe_card.dart';
+import 'package:nexplay/features/pick/widgets/up_next_list.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 
-enum DiscoverMode {
+enum PickMode {
   fila('Da biblioteca', 'Quero jogar', Icons.playlist_add_rounded),
   novos('Jogos novos', 'Quero', Icons.add_rounded),
 
   /// Os escolhidos. É uma lista, sem cards para arrastar.
   proximos('Próximos');
 
-  const DiscoverMode(
+  const PickMode(
     this.label, [
     this.likeLabel = '',
     this.likeIcon = Icons.add_rounded,
@@ -87,20 +87,20 @@ class _DeckItem {
   String? get imagePath => game?.coverPath;
 }
 
-class DiscoverPage extends StatefulWidget {
-  const DiscoverPage({super.key});
+class PickPage extends StatefulWidget {
+  const PickPage({super.key});
 
   @override
-  State<DiscoverPage> createState() => _DiscoverPageState();
+  State<PickPage> createState() => _PickPageState();
 }
 
-class _DiscoverPageState extends State<DiscoverPage> {
+class _PickPageState extends State<PickPage> {
   final _cardKey = GlobalKey<SwipeCardState>();
 
   /// Quanto o card da frente já foi arrastado, de 0 a 1.
   final _dragProgress = ValueNotifier<double>(0);
-  DiscoverMode _mode = DiscoverMode.fila;
-  DiscoverFilter _filter = const DiscoverFilter();
+  PickMode _mode = PickMode.fila;
+  PickFilter _filter = const PickFilter();
 
   /// Conta os gestos; entra na chave do card para cada card ser "novo".
   int _swipes = 0;
@@ -348,15 +348,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
     return 'Popular no RAWG';
   }
 
-  void _setMode(DiscoverMode mode) {
+  void _setMode(PickMode mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
-    if (mode == DiscoverMode.novos && _suggestions.isEmpty) _loadSuggestions();
+    if (mode == PickMode.novos && _suggestions.isEmpty) _loadSuggestions();
   }
 
   Future<void> _chooseFilter() async {
     final genres = _genresByCount(LibraryScope.read(context));
-    final picked = await showModalBottomSheet<DiscoverFilter>(
+    final picked = await showModalBottomSheet<PickFilter>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -364,14 +364,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
         initial: _filter,
         // O gênero escolhido continua na lista mesmo se sair da biblioteca.
         genres: {...genres, ?_filter.genre}.toList(),
-        forQueue: _mode == DiscoverMode.fila,
+        forQueue: _mode == PickMode.fila,
         lastGame: _recommender.varyingFrom?.name,
       ),
     );
     if (picked != null && mounted) _applyFilter(picked);
   }
 
-  void _applyFilter(DiscoverFilter filter) {
+  void _applyFilter(PickFilter filter) {
     if (listEquals(filter.labels, _filter.labels)) return;
     final sameCatalog = listEquals(filter.catalogLabels, _filter.catalogLabels);
     setState(() {
@@ -380,7 +380,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _rankQueue();
       if (!sameCatalog) _resetSuggestions();
     });
-    if (!sameCatalog && _mode == DiscoverMode.novos) _loadSuggestions();
+    if (!sameCatalog && _mode == PickMode.novos) _loadSuggestions();
   }
 
   /// Traz para a frente um jogo qualquer do baralho, menos o que já está lá.
@@ -457,7 +457,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   void _maybeLoadMore(LibraryController library) {
-    if (_mode != DiscoverMode.novos || _suggestionsExhausted) return;
+    if (_mode != PickMode.novos || _suggestionsExhausted) return;
     if (_suggestionDeck(library).length < _visibleCards) _loadSuggestions();
   }
 
@@ -500,20 +500,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final library = LibraryScope.of(context);
     final upNext = library.upNext;
     final deck = switch (_mode) {
-      DiscoverMode.fila => _queueDeck(library),
-      DiscoverMode.novos => _suggestionDeck(library),
-      DiscoverMode.proximos => const <_DeckItem>[],
+      PickMode.fila => _queueDeck(library),
+      PickMode.novos => _suggestionDeck(library),
+      PickMode.proximos => const <_DeckItem>[],
     };
     final current = deck.isEmpty ? null : deck.first;
     // O que é da biblioteca não vale para os jogos do RAWG.
     final activeFilters = switch (_mode) {
-      DiscoverMode.fila => _filter.labels,
-      DiscoverMode.novos => _filter.catalogLabels,
-      DiscoverMode.proximos => const <String>[],
+      PickMode.fila => _filter.labels,
+      PickMode.novos => _filter.catalogLabels,
+      PickMode.proximos => const <String>[],
     };
     final last = _recommender.varyingFrom;
     final subtitle = switch (_mode) {
-      DiscoverMode.proximos => 'Os que você escolheu jogar',
+      PickMode.proximos => 'Os que você escolheu jogar',
       _ when activeFilters.isNotEmpty => activeFilters.join(' · '),
       _ when last != null => 'Variando de ${last.name}',
       _ => 'O que jogar agora?',
@@ -538,7 +538,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                             Semantics(
                               header: true,
                               child: const Text(
-                                'Descobrir',
+                                'Escolher',
                                 style: AppText.pageTitle,
                               ),
                             ),
@@ -547,7 +547,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                           ],
                         ),
                       ),
-                      if (_mode == DiscoverMode.fila) ...[
+                      if (_mode == PickMode.fila) ...[
                         RoundIconButton(
                           icon: Icons.casino_outlined,
                           tooltip: 'Sortear um jogo',
@@ -557,7 +557,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
                         ),
                         const SizedBox(width: 4),
                       ],
-                      if (_mode != DiscoverMode.proximos)
+                      if (_mode != PickMode.proximos)
                         RoundIconButton(
                           icon: Icons.tune_rounded,
                           tooltip: activeFilters.isEmpty
@@ -576,15 +576,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextTabs<DiscoverMode>(
+              child: TextTabs<PickMode>(
                 value: _mode,
                 onChanged: _setMode,
                 options: [
-                  for (final mode in DiscoverMode.values)
+                  for (final mode in PickMode.values)
                     (
                       mode,
                       mode.label,
-                      mode == DiscoverMode.proximos && upNext.isNotEmpty
+                      mode == PickMode.proximos && upNext.isNotEmpty
                           ? upNext.length
                           : null,
                     ),
@@ -593,7 +593,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: _mode == DiscoverMode.proximos
+              child: _mode == PickMode.proximos
                   ? UpNextList(games: upNext, onPlay: _play)
                   : Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -670,7 +670,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   Widget _buildEmpty() {
     final configured = CatalogScope.of(context).isConfigured;
-    if (_mode == DiscoverMode.fila) {
+    if (_mode == PickMode.fila) {
       final filtered = _filter.labels.isNotEmpty;
       return Center(
         child: SingleChildScrollView(
@@ -684,8 +684,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       minimumSize: const Size(0, 48),
                     ),
                     onPressed: () => filtered
-                        ? _applyFilter(const DiscoverFilter())
-                        : _setMode(DiscoverMode.novos),
+                        ? _applyFilter(const PickFilter())
+                        : _setMode(PickMode.novos),
                     child: Text(
                       filtered ? 'Limpar filtros' : 'Ver jogos novos',
                     ),
@@ -1046,7 +1046,7 @@ class _MatchView extends StatelessWidget {
                       const SizedBox(height: 8),
                       OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Continuar descobrindo'),
+                        child: const Text('Ver mais jogos'),
                       ),
                     ],
                   ),
