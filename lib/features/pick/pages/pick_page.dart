@@ -11,6 +11,7 @@ import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
+import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
 import 'package:nexplay/features/pick/pick_filter.dart';
@@ -44,9 +45,6 @@ enum PickMode {
 
 /// O card da frente e os dois que aparecem atrás dele.
 const _visibleCards = 3;
-
-/// Quantos jogos pedir ao RAWG por vez.
-const _pageSize = 20;
 
 /// Um card do baralho: ou um jogo da biblioteca, ou um sugerido pelo RAWG.
 class _DeckItem {
@@ -267,17 +265,16 @@ class _PickPageState extends State<PickPage> {
       // Uma página inteira pode ser de jogos que a pessoa já tem. Nesse caso
       // tenta as próximas, com um limite para não ficar pedindo sem parar.
       for (var attempt = 0; attempt < 5; attempt++) {
-        final results = await client.browse(
+        final page = await client.popular(
+          CatalogFilters(platform: _filter.platform),
           genreSlugs: _suggestionGenres,
-          platformFamily: _filter.platform,
-          pageSize: _pageSize,
           page: _suggestionsPage,
         );
         if (!mounted || request != _suggestionsRequest) return;
         setState(() {
-          _addSuggestions(results, recommender);
+          _addSuggestions(page.games, recommender);
           _suggestionsPage++;
-          _suggestionsExhausted = results.length < _pageSize;
+          _suggestionsExhausted = !page.hasMore;
         });
         if (_suggestionsExhausted ||
             _suggestionDeck(library).length == _visibleCards) {

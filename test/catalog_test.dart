@@ -11,7 +11,9 @@ import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/state/catalog_feed.dart';
+import 'package:nexplay/features/library/data/game_store.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/state/library_controller.dart';
 
 import 'helpers.dart';
 
@@ -271,16 +273,33 @@ void main() {
     });
   });
 
-  group('fileiras da aba Buscar', () {
+  group('aba Descobrir', () {
     const emAlta = '2025-12-23,2026-12-23';
-    const lancamentos = '2026-10-24,2026-12-23';
 
     Future<http.Response> shelves(Map<String, String> params) async =>
         jsonResponse({
-          'results': params['dates'] == emAlta
-              ? [rawgGame(1, 'Celeste'), rawgGame(2, 'Balatro')]
-              : [rawgGame(3, 'Outer Wilds')],
+          'results': switch (params) {
+            {'metacritic': _} => [rawgGame(4, 'Tunic')],
+            {'dates': emAlta} => [
+              rawgGame(1, 'Celeste'),
+              rawgGame(2, 'Balatro'),
+            ],
+            {'dates': _} => [rawgGame(3, 'Outer Wilds')],
+            _ => [rawgGame(5, 'Do gênero ${params['genres']}')],
+          },
         });
+
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> scrollTo(WidgetTester tester, Finder finder) =>
+        tester.scrollUntilVisible(
+          finder,
+          200,
+          scrollable: find.byType(Scrollable).hitTestable().first,
+        );
 
     testWidgets('só carrega ao abrir a aba, e uma vez por sessão', (
       tester,
@@ -289,47 +308,100 @@ void main() {
       await pumpApp(tester, catalog: fakeRawg(calls, shelves));
       expect(calls, isEmpty);
 
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Outer Wilds'),
-        200,
-        scrollable: find.byType(Scrollable).hitTestable().first,
-      );
-      expect(calls.map((c) => c.queryParameters['dates']), [
-        emAlta,
-        lancamentos,
-      ]);
+      await openTab(tester, 'Descobrir');
+      expect(find.text('Celeste'), findsOneWidget);
+      expect(find.text('Outer Wilds'), findsOneWidget);
+      // Sem histórico não há o que recomendar.
+      expect(find.text('Recomendados pra você'), findsNothing);
 
-      // Troca de aba e volta, faz uma busca e limpa: nada de pedir de novo.
-      await tester.tap(find.text('Biblioteca').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.drag(find.text('Lançamentos'), const Offset(0, 1000));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'celeste');
-      await tester.tap(find.byTooltip('Buscar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Em alta'), findsNothing);
-      await tester.tap(find.text('Limpar busca'));
-      await tester.pumpAndSettle();
-      expect(find.text('Em alta'), findsOneWidget);
-      expect(calls.where((c) => c.queryParameters.containsKey('dates')), [
-        calls[0],
-        calls[1],
-      ]);
+      final before = calls.length;
+      await openTab(tester, 'Biblioteca');
+      await openTab(tester, 'Descobrir');
+      expect(calls, hasLength(before));
     });
 
-    testWidgets('marca o que já está na biblioteca', (tester) async {
+    testWidgets('recomenda pelos gêneros de que a pessoa gosta', (
+      tester,
+    ) async {
+      final calls = <Uri>[];
+      await pumpApp(
+        tester,
+        catalog: fakeRawg(calls, shelves),
+        games: [
+          testGame(
+            'Hades',
+            genre: 'RPG',
+            status: GameStatus.finalizado,
+            rating: 5,
+          ),
+          testGame('Forza', genre: 'Corrida'),
+        ],
+      );
+      await openTab(tester, 'Descobrir');
+      expect(find.text('Recomendados pra você'), findsOneWidget);
+      expect(find.text('Pelo que você jogou e curtiu de RPG'), findsOneWidget);
+      expect(find.text('Tunic'), findsOneWidget);
+      expect(calls.first.queryParameters['genres'], 'role-playing-games-rpg');
+    });
+
+    testWidgets('por gênero: troca a fileira sem repetir pedidos', (
+      tester,
+    ) async {
+      final calls = <Uri>[];
+      await pumpApp(tester, catalog: fakeRawg(calls, shelves));
+      await openTab(tester, 'Descobrir');
+      await scrollTo(tester, find.text('Do gênero action'));
+
+      await tester.ensureVisible(find.text('Aventura'));
+      await openTab(tester, 'Aventura');
+      expect(find.text('Do gênero adventure'), findsOneWidget);
+      final before = calls.length;
+      // Os cards também mostram o gênero; este é o nome da aba.
+      await tester.ensureVisible(find.bySemanticsLabel('Ação'));
+      await tester.tap(find.bySemanticsLabel('Ação'));
+      await tester.pumpAndSettle();
+      expect(find.text('Do gênero action'), findsOneWidget);
+      expect(calls, hasLength(before));
+    });
+
+    testWidgets('não mostra o que já está na biblioteca', (tester) async {
       await pumpApp(
         tester,
         games: [testGame('Celeste')],
         catalog: fakeRawg([], shelves),
       );
-      await tester.tap(find.text('Buscar'));
+      await openTab(tester, 'Descobrir');
+      expect(find.text('Balatro'), findsOneWidget);
+      expect(find.text('Celeste'), findsNothing);
+    });
+
+    testWidgets('adiciona pela capa, e dá para desfazer', (tester) async {
+      final library = await pumpApp(tester, catalog: fakeRawg([], shelves));
+      await openTab(tester, 'Descobrir');
+      await tester.tap(find.byTooltip('Adicionar Celeste'));
       await tester.pumpAndSettle();
+      expect(library.games.single.name, 'Celeste');
+      expect(find.byTooltip('Adicionar Celeste'), findsNothing);
       expect(find.text('Na biblioteca'), findsOneWidget);
+
+      await tester.tap(find.text('Desfazer'));
+      await tester.pumpAndSettle();
+      expect(library.games, isEmpty);
+
+      // O que foi adicionado some da próxima vez que a aba abre.
+      await tester.tap(find.byTooltip('Adicionar Celeste'));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Escolher');
+      await openTab(tester, 'Descobrir');
+      expect(find.byTooltip('Adicionar Balatro'), findsOneWidget);
+      expect(find.text('Celeste'), findsNothing);
+    });
+
+    testWidgets('a busca pelo nome abre a tela de adicionar', (tester) async {
+      await pumpApp(tester, catalog: fakeRawg([], shelves));
+      await openTab(tester, 'Descobrir');
+      await openTab(tester, 'Buscar um jogo pelo nome');
+      expect(find.text('Nome do jogo'), findsOneWidget);
     });
 
     testWidgets('erro em uma fileira não derruba a outra', (tester) async {
@@ -343,8 +415,7 @@ void main() {
           return shelves(params);
         }),
       );
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Descobrir');
       expect(find.textContaining('Verifique sua conexão'), findsOneWidget);
       expect(find.text('Outer Wilds'), findsOneWidget);
 
@@ -354,30 +425,20 @@ void main() {
       expect(find.text('Celeste'), findsOneWidget);
     });
 
-    testWidgets('sem chave não aparecem', (tester) async {
+    testWidgets('sem chave, oferece adicionar à mão', (tester) async {
       await pumpApp(tester);
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Experimente'), findsOneWidget);
+      await openTab(tester, 'Descobrir');
       expect(find.text('Em alta'), findsNothing);
-      expect(find.text('Lançamentos'), findsNothing);
+      await openTab(tester, 'Adicionar à mão');
+      expect(find.text('Salvar jogo'), findsOneWidget);
     });
 
-    testWidgets('aguentam fonte grande do sistema', (tester) async {
+    testWidgets('aguenta fonte grande do sistema', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpApp(
-        tester,
-        games: [testGame('Celeste')],
-        catalog: fakeRawg([], shelves),
-      );
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Outer Wilds'),
-        200,
-        scrollable: find.byType(Scrollable).hitTestable().first,
-      );
+      await pumpApp(tester, catalog: fakeRawg([], shelves));
+      await openTab(tester, 'Descobrir');
+      await scrollTo(tester, find.text('Do gênero action'));
       expect(tester.takeException(), isNull);
     });
   });
@@ -400,7 +461,7 @@ void main() {
     }
 
     Future<void> openGrid(WidgetTester tester) async {
-      await tester.tap(find.text('Buscar'));
+      await tester.tap(find.text('Descobrir'));
       await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Ver tudo').first);
@@ -468,6 +529,7 @@ void main() {
           if (falhar) throw http.ClientException('sem rede');
           return pages(params);
         }),
+        LibraryController(MemoryGameStore()),
         const CatalogFilters(),
       );
       await feed.loadMore();
@@ -494,6 +556,7 @@ void main() {
             'results': [rawgGame(1, 'Sem capa')..remove('background_image')],
           }),
         ),
+        LibraryController(MemoryGameStore()),
         const CatalogFilters(),
       );
       await feed.loadMore();
@@ -505,7 +568,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpApp(tester, catalog: fakeRawg([], pages));
-      await tester.tap(find.text('Buscar'));
+      await tester.tap(find.text('Descobrir'));
       await tester.pump();
       await tester.pump();
       await tester.scrollUntilVisible(
@@ -529,13 +592,9 @@ void main() {
 
   group('folha de detalhes', () {
     Future<void> openSheet(WidgetTester tester) async {
-      await tester.tap(find.text('Buscar'));
+      await tester.tap(find.text('Descobrir'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'hollow');
-      await tester.tap(find.byTooltip('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Hollow Knight'));
-      await tester.tap(find.text('Hollow Knight'));
+      await tester.tap(find.text('Hollow Knight').first);
       await tester.pumpAndSettle();
     }
 

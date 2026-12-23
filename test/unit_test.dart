@@ -7,7 +7,6 @@ import 'package:nexplay/core/formatters.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/library/models/game.dart';
-import 'package:nexplay/features/search/query_parser.dart';
 
 import 'helpers.dart';
 
@@ -74,71 +73,6 @@ void main() {
       expect(formatTimeAgo(DateTime(2026, 11, 27), now: now), 'há 3 semanas');
       expect(formatTimeAgo(DateTime(2026, 10, 1), now: now), 'há 2 meses');
       expect(formatTimeAgo(now, now: now), 'desde hoje');
-    });
-  });
-
-  group('busca em linguagem natural', () {
-    test('entende a frase do exemplo', () {
-      final criteria = parseQuery(
-        'algo curto e tranquilo pra jogar no Switch antes de dormir',
-      );
-      expect(criteria.map((c) => c.toString()), [
-        'Plataforma: Switch',
-        'Duração: curta',
-        'Clima: tranquilo',
-      ]);
-    });
-
-    test('ignora acentos e maiúsculas', () {
-      final criteria = parseQuery('RPG com HISTÓRIA boa no PS5');
-      expect(
-        criteria.map((c) => c.value),
-        containsAll(['RPG', 'História forte', 'PlayStation']),
-      );
-    });
-
-    test('não confunde palavras parecidas', () {
-      expect(parseQuery('quero algo pra pcar'), isEmpty);
-      expect(parseQuery('plataforma Switch').map((c) => c.kind), [
-        CriterionKind.platform,
-      ]);
-    });
-
-    test('procura na biblioteca', () {
-      final games = [
-        testGame(
-          'Stardew Valley',
-          platform: 'Switch',
-          tags: ['Relaxante'],
-          status: GameStatus.jogando,
-        ),
-        testGame('Unpacking', platform: 'Switch', tags: ['Curto']),
-        testGame('Elden Ring', platform: 'PlayStation', playtimeHours: 60),
-      ];
-      final results = searchLibrary(games, parseQuery('algo curto no switch'));
-      expect(results.map((r) => r.game.name), ['Unpacking', 'Stardew Valley']);
-      expect(results.first.matched, hasLength(2));
-    });
-
-    test('status é obrigatório quando aparece na frase', () {
-      final games = [
-        testGame('Hades', platform: 'PC', status: GameStatus.finalizado),
-        testGame('Balatro', platform: 'PC'),
-      ];
-      final results = searchLibrary(
-        games,
-        parseQuery('jogo de pc que nunca joguei'),
-      );
-      expect(results.map((r) => r.game.name), ['Balatro']);
-    });
-
-    test('vira filtros do RAWG', () {
-      final filters = toRawgFilters(
-        parseQuery('rpg tranquilo e curto no switch'),
-      );
-      expect(filters.genres, ['role-playing-games-rpg']);
-      expect(filters.tags, containsAll(['relaxing', 'short']));
-      expect(filters.platform, 'Switch');
     });
   });
 

@@ -20,13 +20,17 @@ Map<String, dynamic> rawgGame(int id, String name, {String genre = 'action'}) =>
     {
       'id': id,
       'name': name,
+      'background_image': 'https://exemplo.com/$id.jpg',
       'genres': [
         {'slug': genre},
       ],
     };
 
-http.Response rawgResponse(List<Map<String, dynamic>> games) => http.Response(
-  jsonEncode({'results': games}),
+http.Response rawgResponse(
+  List<Map<String, dynamic>> games, {
+  bool more = false,
+}) => http.Response(
+  jsonEncode({'results': games, 'next': more ? 'https://rawg/2' : null}),
   200,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
@@ -615,7 +619,7 @@ void main() {
           }
           return rawgResponse([
             for (var i = 0; i < 20; i++) rawgGame(i, '$i jogo'),
-          ]);
+          ], more: true);
         }),
       );
       await pumpApp(

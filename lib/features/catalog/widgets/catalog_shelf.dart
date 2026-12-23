@@ -10,10 +10,22 @@ const double _cardWidth = 112;
 
 /// Fileira horizontal de capas ("Em alta", "Lançamentos").
 class CatalogShelf extends StatefulWidget {
-  const CatalogShelf({super.key, required this.title, required this.feed});
+  const CatalogShelf({
+    super.key,
+    required this.title,
+    required this.feed,
+    this.allTitle,
+    this.header,
+  });
 
   final String title;
   final CatalogFeed feed;
+
+  /// Título do "Ver tudo", quando não é o mesmo da fileira.
+  final String? allTitle;
+
+  /// Fica entre o título e as capas.
+  final Widget? header;
 
   @override
   State<CatalogShelf> createState() => _CatalogShelfState();
@@ -23,14 +35,27 @@ class _CatalogShelfState extends State<CatalogShelf> {
   @override
   void initState() {
     super.initState();
-    // O feed vive mais que a fileira: se já carregou, não pede de novo.
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(CatalogShelf oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.feed != oldWidget.feed) _load();
+  }
+
+  /// O feed vive mais que a fileira: se já carregou, não pede de novo.
+  void _load() {
     if (widget.feed.games.isEmpty) widget.feed.loadMore();
   }
 
   void _openAll() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CatalogGridPage(title: widget.title, feed: widget.feed),
+        builder: (_) => CatalogGridPage(
+          title: widget.allTitle ?? widget.title,
+          feed: widget.feed,
+        ),
       ),
     );
   }
@@ -56,6 +81,7 @@ class _CatalogShelfState extends State<CatalogShelf> {
                 ),
               ),
             ),
+            ?widget.header,
             _buildContent(context),
           ],
         );
@@ -82,7 +108,7 @@ class _CatalogShelfState extends State<CatalogShelf> {
     if (feed.games.isEmpty && !feed.hasMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 20),
-        child: Text('Nada por aqui no momento.', style: AppText.subtitle),
+        child: Text('Nada novo por aqui no momento.', style: AppText.subtitle),
       );
     }
 
@@ -90,6 +116,8 @@ class _CatalogShelfState extends State<CatalogShelf> {
     return SizedBox(
       height: catalogCardHeight(context),
       child: ListView.separated(
+        // Outra lista começa do começo.
+        key: ObjectKey(feed),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: loading ? 4 : feed.games.length,

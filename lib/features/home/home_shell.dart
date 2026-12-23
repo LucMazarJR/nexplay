@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/features/pick/pages/pick_page.dart';
+import 'package:nexplay/features/discover/pages/discover_page.dart';
 import 'package:nexplay/features/library/pages/game_library.dart';
-import 'package:nexplay/features/search/pages/smart_search_page.dart';
 
 /// Tela principal com a barra de navegação de baixo.
 class HomeShell extends StatefulWidget {
@@ -24,7 +24,7 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           const GameLibrary(),
           const PickPage(),
-          SmartSearchPage(visible: _index == 2),
+          DiscoverPage(visible: _index == 2),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -46,8 +46,9 @@ class _HomeShellState extends State<HomeShell> {
               label: 'Escolher',
             ),
             NavigationDestination(
-              icon: Icon(Icons.search_rounded),
-              label: 'Buscar',
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore_rounded),
+              label: 'Descobrir',
             ),
           ],
         ),

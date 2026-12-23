@@ -50,3 +50,8 @@ String withoutAccents(String text) {
   }
   return buffer.toString();
 }
+
+/// "Hades", "Hades e Celeste", "Hades, Celeste e Tunic".
+String joinNames(List<String> names) => names.length == 1
+    ? names.single
+    : '${names.take(names.length - 1).join(', ')} e ${names.last}';

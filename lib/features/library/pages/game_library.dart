@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
+import 'package:nexplay/core/formatters.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
@@ -11,7 +12,6 @@ import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/active_filters.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
 import 'package:nexplay/features/library/widgets/library_filter_sheet.dart';
-import 'package:nexplay/features/search/query_parser.dart';
 
 class GameLibrary extends StatefulWidget {
   const new({super.key});
@@ -66,7 +66,7 @@ class _GameLibraryState extends State<GameLibrary> {
 
   /// Jogos que atendem à busca e ao [filter], de qualquer status.
   List<Game> _matchingGames(List<Game> all, LibraryFilter filter) {
-    final query = normalize(_query.trim());
+    final query = withoutAccents(_query.trim());
     return all.where((g) {
       if (!filter.matches(g)) return false;
       if (query.isEmpty) return true;
@@ -75,7 +75,7 @@ class _GameLibraryState extends State<GameLibrary> {
   }
 
   /// Nome, gênero e tags sem acento, um por linha.
-  String _searchTextOf(Game game) => _searchTexts[game] ??= normalize(
+  String _searchTextOf(Game game) => _searchTexts[game] ??= withoutAccents(
     [game.name, ?game.genre, ...game.tags].join('\n'),
   );
 

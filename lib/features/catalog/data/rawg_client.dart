@@ -89,17 +89,26 @@ class RawgClient {
   ///
   /// A ordem é por quantas pessoas adicionaram o jogo no RAWG: ordenar por
   /// data traria muito jogo desconhecido. Os que não têm capa ficam de fora.
+  ///
+  /// [genreSlugs] serve para recomendar: traz jogos de qualquer um desses
+  /// gêneros, só os bem avaliados. O gênero dos filtros vale mais que ele.
   Future<CatalogPage> popular(
     CatalogFilters filters, {
+    List<String> genreSlugs = const [],
     int page = 1,
-    int pageSize = 30,
   }) async {
+    final recommending = genreSlugs.isNotEmpty && filters.genre == null;
     final json = await _get(
       '/api/games',
       {
         'ordering': '-added',
-        'page_size': '$pageSize',
+        // O máximo do RAWG: menos pedidos para os mesmos jogos.
+        'page_size': '40',
         'page': '$page',
+        if (recommending) ...{
+          'genres': genreSlugs.join(','),
+          'metacritic': '70,100',
+        },
         ..._filterParams(filters),
       },
       keep: _keepLists,
@@ -120,33 +129,6 @@ class RawgClient {
       'genres': ?genreSlug,
       'dates': ?filters.period?.dates(now()),
     };
-  }
-
-  /// Lista jogos com filtros (usado no Escolher e na Busca).
-  Future<List<CatalogGame>> browse({
-    List<String> genreSlugs = const [],
-    List<String> tagSlugs = const [],
-    String? platformFamily,
-    String? search,
-    String ordering = '-added',
-    bool onlyWellRated = true,
-    int pageSize = 20,
-    int page = 1,
-  }) async {
-    final params = <String, String>{
-      'ordering': ordering,
-      'page_size': '$pageSize',
-      'page': '$page',
-      if (genreSlugs.isNotEmpty) 'genres': genreSlugs.join(','),
-      if (tagSlugs.isNotEmpty) 'tags': tagSlugs.join(','),
-      if (platformFamily != null &&
-          RawgMappings.platformIds[platformFamily] != null)
-        'parent_platforms': RawgMappings.platformIds[platformFamily]!,
-      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
-      if (onlyWellRated) 'metacritic': '70,100',
-    };
-    final json = await _get('/api/games', params, keep: _keepLists);
-    return _parseList(json);
   }
 
   /// Completa o jogo com descrição e desenvolvedora.

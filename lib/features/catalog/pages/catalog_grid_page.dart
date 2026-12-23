@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
-import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/state/catalog_feed.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_card.dart';
@@ -42,7 +41,7 @@ class _CatalogGridPageState extends State<CatalogGridPage> {
     setState(() {
       _feed = filters == _initial
           ? widget.feed
-          : CatalogFeed(CatalogScope.of(context), filters);
+          : widget.feed.withFilters(filters);
     });
     if (_feed.games.isEmpty) _feed.loadMore();
   }

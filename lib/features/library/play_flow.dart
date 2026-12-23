@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/core/formatters.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
@@ -28,7 +29,9 @@ Future<bool> settleCurrentGame(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: SectionLabel('E ${_names(current)}?'),
+              child: SectionLabel(
+                'E ${joinNames([for (final game in current) game.name])}?',
+              ),
             ),
             _Choice(
               icon: Icons.check_circle_outline_rounded,
@@ -57,13 +60,6 @@ Future<bool> settleCurrentGame(
     await library.setStatus(game.id, choice);
   }
   return true;
-}
-
-/// "Hades", "Hades e Celeste", "Hades, Celeste e Tunic".
-String _names(List<Game> games) {
-  final names = [for (final game in games) game.name];
-  if (names.length == 1) return names.single;
-  return '${names.take(names.length - 1).join(', ')} e ${names.last}';
 }
 
 class _Choice extends StatelessWidget {

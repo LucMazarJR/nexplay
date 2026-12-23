@@ -116,7 +116,7 @@ class Recommender {
   }) {
     final today = now ?? DateTime.now();
     _countFeatures(library);
-    _learnFromLibrary(library);
+    _learnFromLibrary(library, today);
     _learnFromSignals(library, signals, today);
     _addToProfile(_liked.map((l) => (l.vector, l.weight)), 1);
     _addToProfile(_disliked, -0.5);
@@ -157,7 +157,7 @@ class Recommender {
     }
   }
 
-  void _learnFromLibrary(List<Game> library) {
+  void _learnFromLibrary(List<Game> library, DateTime now) {
     for (final game in library) {
       final weight = switch (game.status) {
         // Estar na fila ainda não diz se a pessoa gosta.
@@ -173,7 +173,10 @@ class Recommender {
           _ => 1.0,
         },
       };
-      _learn(GameTraits.ofGame(game), weight);
+      // O que foi jogado há pouco diz mais sobre o gosto de agora.
+      final days = game.daysSincePlayed(now: now);
+      final recent = days == null ? 0 : pow(0.5, max(0, days) / 60);
+      _learn(GameTraits.ofGame(game), weight * (1 + recent));
     }
   }
 

@@ -86,13 +86,6 @@ abstract final class RawgMappings {
     return null;
   }
 
-  static String? tagSlugFor(String tag) {
-    for (final entry in tags.entries) {
-      if (entry.value == tag) return entry.key;
-    }
-    return null;
-  }
-
   /// Converte as plataformas do RAWG nas famílias usadas pelo app.
   static List<String> platformFamilies(
     List<String> parentSlugs,

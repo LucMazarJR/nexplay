@@ -170,34 +170,6 @@ void main() {
     expect(library.byId('outer-wilds')!.status, GameStatus.novo);
   });
 
-  testWidgets('buscar: entende a frase e acha na biblioteca', (tester) async {
-    await pumpApp(
-      tester,
-      games: [
-        testGame(
-          'Stardew Valley',
-          status: GameStatus.jogando,
-          platform: 'Switch',
-          tags: ['Relaxante'],
-        ),
-        testGame('Elden Ring', platform: 'PlayStation', tags: ['Difícil']),
-      ],
-    );
-
-    await tester.tap(find.text('Buscar'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField).last,
-      'algo tranquilo no switch',
-    );
-    await tester.tap(find.byTooltip('Buscar'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Entendi assim'), findsOneWidget);
-    expect(find.text('Stardew Valley'), findsOneWidget);
-    expect(find.text('Elden Ring'), findsNothing);
-  });
-
   group('com o RAWG', () {
     const jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 
@@ -205,6 +177,7 @@ void main() {
       'id': id,
       'name': name,
       'released': '2017-02-24',
+      'background_image': 'https://exemplo.com/$id.jpg',
       'genres': [
         {'slug': genre},
       ],
