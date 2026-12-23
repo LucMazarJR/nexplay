@@ -150,13 +150,13 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
   }
 
   Future<void> _addCustomTag() async {
-    final controller = TextEditingController();
+    var typed = '';
     final tag = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Nova tag'),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => typed = value,
           autofocus: true,
           maxLength: 24,
           textCapitalization: TextCapitalization.sentences,
@@ -169,13 +169,12 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
             child: const Text('Cancelar'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
+            onPressed: () => Navigator.of(context).pop(typed),
             child: const Text('Adicionar'),
           ),
         ],
       ),
     );
-    controller.dispose();
     final clean = tag?.trim() ?? '';
     if (clean.isEmpty || _tags.contains(clean)) return;
     setState(() => _tags = [..._tags, clean]);
