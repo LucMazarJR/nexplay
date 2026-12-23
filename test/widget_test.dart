@@ -135,15 +135,22 @@ void main() {
       tester,
       games: [
         testGame('Outer Wilds', genre: 'Aventura'),
-        testGame('Elden Ring', genre: 'RPG', addedAt: DateTime(2026, 1, 1)),
+        testGame('Elden Ring', genre: 'RPG'),
+        testGame(
+          'Hades',
+          genre: 'RPG',
+          status: GameStatus.finalizado,
+          rating: 5,
+        ),
       ],
     );
 
     await tester.tap(find.text('Descobrir'));
     await tester.pumpAndSettle();
 
-    // O mais antigo da fila aparece primeiro.
+    // O que combina com o que a pessoa já gostou aparece primeiro.
     expect(find.text('Elden Ring'), findsWidgets);
+    expect(find.text('Parecido com Hades'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Jogar agora'));
     await tester.pumpAndSettle();

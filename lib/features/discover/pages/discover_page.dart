@@ -11,6 +11,7 @@ import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
+import 'package:nexplay/features/discover/recommender.dart';
 import 'package:nexplay/features/discover/widgets/swipe_card.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
@@ -28,15 +29,18 @@ enum DiscoverMode {
   final IconData likeIcon;
 }
 
+/// O card da frente e os dois que aparecem atrás dele.
+const _visibleCards = 3;
+
 /// Um card do baralho: ou um jogo da biblioteca, ou um sugerido pelo RAWG.
 class _DeckItem {
-  _DeckItem.fromGame(Game this.game)
+  _DeckItem.fromGame(Game this.game, {required this.why})
     : catalog = null,
       key = 'g-${game.id}',
       title = game.name,
       meta = game.meta,
-      tags = game.tags,
-      why = 'Na sua fila ${formatTimeAgo(game.addedAt)}';
+      genre = game.genre,
+      tags = game.tags;
 
   _DeckItem.fromCatalog(CatalogGame this.catalog, {required this.why})
     : game = null,
@@ -46,6 +50,7 @@ class _DeckItem {
         catalog.genre,
         catalog.platforms.take(2).join(' · '),
       ].where((s) => s != null && s.isNotEmpty).join(' · '),
+      genre = catalog.genre,
       tags = catalog.tags;
 
   final Game? game;
@@ -53,7 +58,10 @@ class _DeckItem {
   final String key;
   final String title;
   final String meta;
+  final String? genre;
   final List<String> tags;
+
+  /// Por que este jogo apareceu.
   final String why;
 
   String? get imageUrl => game?.coverUrl ?? catalog?.imageUrl;
@@ -75,8 +83,17 @@ class _DiscoverPageState extends State<DiscoverPage> {
   /// Conta os gestos; entra na chave do card para cada card ser "novo".
   int _swipes = 0;
 
-  /// Jogos da fila pulados nesta sessão, na ordem em que foram pulados.
-  final List<String> _skippedQueue = [];
+  /// Ids da fila, na ordem do baralho. Fica guardada para a ordem não mudar
+  /// sozinha: só é refeita depois de um gesto, ao trocar o filtro ou quando
+  /// entra jogo novo na fila.
+  List<String> _queue = [];
+
+  /// Jogos da fila que já passaram nesta sessão, na ordem dos gestos. Eles só
+  /// voltam depois de todos os outros.
+  final List<String> _seen = [];
+
+  /// O recomendador que montou a ordem atual da fila.
+  Recommender _recommender = Recommender(library: const []);
 
   // Sugestões do RAWG
   List<_DeckItem> _suggestions = [];
@@ -90,19 +107,64 @@ class _DiscoverPageState extends State<DiscoverPage> {
   /// já mudou) é descartada.
   int _suggestionsRequest = 0;
 
-  List<_DeckItem> _queueDeck(LibraryController library) {
-    final games = library.games.where((g) {
-      if (g.status != GameStatus.novo) return false;
-      if (_platform == null) return true;
-      return g.platform == _platform || g.platforms.contains(_platform);
-    }).toList()..sort((a, b) => a.addedAt.compareTo(b.addedAt));
+  /// Gêneros pedidos ao RAWG. São os mesmos em todas as páginas de uma lista.
+  List<String> _suggestionGenres = [];
 
-    final fresh = games.where((g) => !_skippedQueue.contains(g.id));
-    final skipped = _skippedQueue
-        .map((id) => games.where((g) => g.id == id).firstOrNull)
-        .whereType<Game>();
-    return [...fresh, ...skipped].map(_DeckItem.fromGame).toList();
+  /// Roda de novo sempre que a biblioteca muda.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ids = _queueGames(LibraryScope.of(context)).keys.toSet();
+    _queue = _queue.where(ids.contains).toList();
+    if (_queue.length != ids.length) _rankQueue();
   }
+
+  /// Jogos que podem aparecer em "Da minha fila", por id.
+  Map<String, Game> _queueGames(LibraryController library) => {
+    for (final game in library.games)
+      if (game.status == GameStatus.novo &&
+          (_platform == null ||
+              game.platform == _platform ||
+              game.platforms.contains(_platform)))
+        game.id: game,
+  };
+
+  /// Refaz a ordem da fila com o que se sabe agora do gosto da pessoa.
+  void _rankQueue() {
+    final library = LibraryScope.read(context);
+    final now = DateTime.now();
+    final games = _queueGames(library);
+    final seen = [for (final id in _seen) ?games.remove(id)];
+    // Os cards que já estão na tela ficam onde estão.
+    final visible = [
+      for (final id in _queue.take(_visibleCards)) ?games.remove(id),
+    ];
+
+    _recommender = Recommender(
+      library: library.games,
+      signals: library.signals,
+      now: now,
+    );
+    final ranked = _recommender.rank(
+      dailyShuffle(games.values.toList(), now),
+      GameTraits.ofGame,
+      previous: visible.map(GameTraits.ofGame).toList(),
+    );
+    _queue = [
+      for (final game in [...visible, ...ranked, ...seen]) game.id,
+    ];
+  }
+
+  /// Só os cards que aparecem na tela, para não montar centenas à toa.
+  List<_DeckItem> _queueDeck(LibraryController library) => [
+    for (final id in _queue.take(_visibleCards))
+      if (library.byId(id) case final game?)
+        _DeckItem.fromGame(game, why: _whyInQueue(game)),
+  ];
+
+  String _whyInQueue(Game game) =>
+      _recommender.reasonFor(GameTraits.ofGame(game)) ??
+      'Na sua fila ${formatTimeAgo(game.addedAt)}';
 
   List<_DeckItem> _suggestionDeck(LibraryController library) {
     return _suggestions
@@ -111,6 +173,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           (item) =>
               !library.contains(rawgId: item.catalog!.id, name: item.title),
         )
+        .take(_visibleCards)
         .toList();
   }
 
@@ -125,19 +188,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _suggestionsExhausted = false;
     }
 
-    // Os gêneros mais comuns da biblioteca guiam as sugestões.
-    final counts = <String, int>{};
-    for (final game in library.games) {
-      final slug = game.genre == null
-          ? null
-          : RawgMappings.genreSlugFor(game.genre!);
-      if (slug != null) counts[slug] = (counts[slug] ?? 0) + 1;
+    final recommender = Recommender(
+      library: library.games,
+      signals: library.signals,
+    );
+    if (_suggestionsPage == 1) {
+      _suggestionGenres = _genresToBrowse(library, recommender);
     }
-    final topGenres =
-        (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
-            .take(3)
-            .map((e) => e.key)
-            .toList();
 
     setState(() {
       _loadingSuggestions = true;
@@ -145,18 +202,25 @@ class _DiscoverPageState extends State<DiscoverPage> {
     });
     try {
       final results = await client.browse(
-        genreSlugs: topGenres,
+        genreSlugs: _suggestionGenres,
         platformFamily: _platform,
         page: _suggestionsPage,
       );
       if (!mounted || request != _suggestionsRequest) return;
-      final items = results
-          .map(
-            (game) => _DeckItem.fromCatalog(game, why: _whyFor(game, library)),
-          )
-          .toList();
+      final known = {for (final item in _suggestions) item.catalog!.id};
+      final ranked = recommender.rank(
+        results.where((game) => !known.contains(game.id)).toList(),
+        GameTraits.ofCatalog,
+        previous: [
+          for (final item in _suggestions) GameTraits.ofCatalog(item.catalog!),
+        ],
+      );
       setState(() {
-        _suggestions = [..._suggestions, ...items];
+        _suggestions = [
+          ..._suggestions,
+          for (final game in ranked)
+            _DeckItem.fromCatalog(game, why: _whySuggested(game, recommender)),
+        ];
         _suggestionsPage++;
         _suggestionsExhausted = results.isEmpty;
         _loadingSuggestions = false;
@@ -170,14 +234,33 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
   }
 
-  String _whyFor(CatalogGame game, LibraryController library) {
-    for (final owned in library.games) {
-      if (owned.genre != null &&
-          owned.genre == game.genre &&
-          owned.status != GameStatus.novo) {
-        return 'Parecido com ${owned.name}';
+  /// Os gêneros do gosto da pessoa ou, sem histórico, os mais comuns na
+  /// biblioteca dela. Devolve os slugs que o RAWG espera.
+  List<String> _genresToBrowse(
+    LibraryController library,
+    Recommender recommender,
+  ) {
+    var genres = recommender.topGenres(3);
+    if (genres.isEmpty) {
+      final counts = <String, int>{};
+      for (final game in library.games) {
+        if (game.genre case final genre?) {
+          counts[genre] = (counts[genre] ?? 0) + 1;
+        }
       }
+      genres = counts.keys.toList()
+        ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     }
+    return genres
+        .map(RawgMappings.genreSlugFor)
+        .whereType<String>()
+        .take(3)
+        .toList();
+  }
+
+  String _whySuggested(CatalogGame game, Recommender recommender) {
+    final reason = recommender.reasonFor(GameTraits.ofCatalog(game));
+    if (reason != null) return reason;
     if (game.rating != null && game.rating! >= 4) {
       return 'Nota ${game.rating!.toStringAsFixed(1).replaceAll('.', ',')} no RAWG';
     }
@@ -223,7 +306,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
       ),
     );
     if (picked == null) return;
-    setState(() => _platform = picked == 'Todas' ? null : picked);
+    setState(() {
+      _platform = picked == 'Todas' ? null : picked;
+      _queue = [];
+      _rankQueue();
+    });
     if (_mode == DiscoverMode.novos ||
         _suggestions.isNotEmpty ||
         _loadingSuggestions) {
@@ -234,7 +321,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   Future<void> _handleSwipe(_DeckItem item, bool liked) async {
     final library = LibraryScope.read(context);
     final client = CatalogScope.of(context);
-    setState(() => _swipes++);
+    final game = item.game;
 
     unawaited(
       library.recordSignal(
@@ -243,42 +330,40 @@ class _DiscoverPageState extends State<DiscoverPage> {
           liked: liked,
           source: _mode.name,
           at: DateTime.now(),
-          gameId: item.game?.id,
-          rawgId: item.catalog?.id ?? item.game?.rawgId,
+          gameId: game?.id,
+          rawgId: item.catalog?.id ?? game?.rawgId,
+          genre: item.genre,
+          tags: item.tags,
         ),
       ),
     );
 
-    if (!liked) {
+    if (game != null) {
+      final saving = liked ? library.playNow(game.id) : null;
       setState(() {
-        if (item.game != null) {
-          _skippedQueue
-            ..remove(item.game!.id)
-            ..add(item.game!.id);
-        } else {
-          _dismissed.add(item.catalog!.id);
-        }
+        _swipes++;
+        _seen
+          ..remove(game.id)
+          ..add(game.id);
+        _rankQueue();
       });
-      _maybeLoadMore(library);
+      await saving;
+      if (liked && mounted) await _showMatch(item, game.id);
       return;
     }
 
-    String gameId;
-    if (item.game != null) {
-      gameId = item.game!.id;
-      await library.setStatus(gameId, GameStatus.jogando);
-    } else {
-      final catalog = item.catalog!;
+    final catalog = item.catalog!;
+    setState(() {
+      _swipes++;
       _dismissed.add(catalog.id);
-      final game = catalog.toGame(status: GameStatus.novo);
-      gameId = game.id;
-      await library.add(game);
-      unawaited(_fillDetails(client, library, game.id, catalog));
-    }
-    if (!mounted) return;
-    setState(() {});
+    });
     _maybeLoadMore(library);
-    await _showMatch(item, gameId);
+    if (!liked) return;
+
+    final added = catalog.toGame(status: GameStatus.novo);
+    await library.add(added);
+    unawaited(_fillDetails(client, library, added.id, catalog));
+    if (mounted) await _showMatch(item, added.id);
   }
 
   /// Completa descrição e desenvolvedora em segundo plano.
@@ -301,7 +386,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   void _maybeLoadMore(LibraryController library) {
     if (_mode != DiscoverMode.novos || _suggestionsExhausted) return;
-    if (_suggestionDeck(library).length < 3) _loadSuggestions();
+    if (_suggestionDeck(library).length < _visibleCards) _loadSuggestions();
   }
 
   Future<void> _showMatch(_DeckItem item, String gameId) async {
@@ -580,7 +665,7 @@ class _DeckCard extends StatelessWidget {
                 children: [
                   Text(
                     item.why,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
