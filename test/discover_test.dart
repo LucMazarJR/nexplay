@@ -171,6 +171,31 @@ void main() {
       expect(find.text('Popular no RAWG'), findsOneWidget);
     });
 
+    testWidgets('página só com jogos que a pessoa já tem não encerra a lista', (
+      tester,
+    ) async {
+      final catalog = RawgClient(
+        apiKey: 'teste',
+        httpClient: MockClient((request) async {
+          if (request.url.queryParameters['page'] != '1') {
+            return rawgResponse([rawgGame(99, 'Novidade')]);
+          }
+          return rawgResponse([
+            for (var i = 0; i < 20; i++) rawgGame(i, 'Jogo $i'),
+          ]);
+        }),
+      );
+      await pumpApp(
+        tester,
+        catalog: catalog,
+        games: [for (var i = 0; i < 20; i++) testGame('Jogo $i')],
+      );
+      await openDiscover(tester);
+      await tester.tap(find.text('Jogos novos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Novidade'), findsOneWidget);
+    });
+
     testWidgets('trocar o filtro no meio da carga ignora a resposta antiga', (
       tester,
     ) async {

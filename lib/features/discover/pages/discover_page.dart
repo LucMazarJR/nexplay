@@ -32,6 +32,9 @@ enum DiscoverMode {
 /// O card da frente e os dois que aparecem atrás dele.
 const _visibleCards = 3;
 
+/// Quantos jogos pedir ao RAWG por vez.
+const _pageSize = 20;
+
 /// Um card do baralho: ou um jogo da biblioteca, ou um sugerido pelo RAWG.
 class _DeckItem {
   _DeckItem.fromGame(Game this.game, {required this.why})
@@ -201,30 +204,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _suggestionsError = null;
     });
     try {
-      final results = await client.browse(
-        genreSlugs: _suggestionGenres,
-        platformFamily: _platform,
-        page: _suggestionsPage,
-      );
-      if (!mounted || request != _suggestionsRequest) return;
-      final known = {for (final item in _suggestions) item.catalog!.id};
-      final ranked = recommender.rank(
-        results.where((game) => !known.contains(game.id)).toList(),
-        GameTraits.ofCatalog,
-        previous: [
-          for (final item in _suggestions) GameTraits.ofCatalog(item.catalog!),
-        ],
-      );
-      setState(() {
-        _suggestions = [
-          ..._suggestions,
-          for (final game in ranked)
-            _DeckItem.fromCatalog(game, why: _whySuggested(game, recommender)),
-        ];
-        _suggestionsPage++;
-        _suggestionsExhausted = results.isEmpty;
-        _loadingSuggestions = false;
-      });
+      // Uma página inteira pode ser de jogos que a pessoa já tem. Nesse caso
+      // tenta as próximas, com um limite para não ficar pedindo sem parar.
+      for (var attempt = 0; attempt < 5; attempt++) {
+        final results = await client.browse(
+          genreSlugs: _suggestionGenres,
+          platformFamily: _platform,
+          pageSize: _pageSize,
+          page: _suggestionsPage,
+        );
+        if (!mounted || request != _suggestionsRequest) return;
+        setState(() {
+          _addSuggestions(results, recommender);
+          _suggestionsPage++;
+          _suggestionsExhausted = results.length < _pageSize;
+        });
+        if (_suggestionsExhausted ||
+            _suggestionDeck(library).length == _visibleCards) {
+          break;
+        }
+      }
+      setState(() => _loadingSuggestions = false);
     } on RawgException catch (e) {
       if (!mounted || request != _suggestionsRequest) return;
       setState(() {
@@ -232,6 +232,22 @@ class _DiscoverPageState extends State<DiscoverPage> {
         _suggestionsError = e.message;
       });
     }
+  }
+
+  void _addSuggestions(List<CatalogGame> page, Recommender recommender) {
+    final known = {for (final item in _suggestions) item.catalog!.id};
+    final ranked = recommender.rank(
+      page.where((game) => !known.contains(game.id)).toList(),
+      GameTraits.ofCatalog,
+      previous: [
+        for (final item in _suggestions) GameTraits.ofCatalog(item.catalog!),
+      ],
+    );
+    _suggestions = [
+      ..._suggestions,
+      for (final game in ranked)
+        _DeckItem.fromCatalog(game, why: _whySuggested(game, recommender)),
+    ];
   }
 
   /// Os gêneros do gosto da pessoa ou, sem histórico, os mais comuns na
@@ -602,7 +618,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
               'Volte mais tarde ou troque o filtro de plataforma.',
           action: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-            onPressed: () => _loadSuggestions(reset: true),
+            // Depois de um erro, continua da página em que parou.
+            onPressed: () => _loadSuggestions(reset: _suggestionsExhausted),
             child: const Text('Tentar de novo'),
           ),
         ),
