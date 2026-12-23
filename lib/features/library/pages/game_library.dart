@@ -4,20 +4,11 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/models/library_filter.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
 import 'package:nexplay/features/search/query_parser.dart';
-
-enum LibrarySort {
-  recentes('Adicionados recentemente'),
-  nome('Nome (A a Z)'),
-  nota('Maior nota');
-
-  const LibrarySort(this.label);
-
-  final String label;
-}
 
 class GameLibrary extends StatefulWidget {
   const new({super.key});
