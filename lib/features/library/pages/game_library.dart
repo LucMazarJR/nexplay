@@ -7,6 +7,7 @@ import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
+import 'package:nexplay/features/search/query_parser.dart';
 
 enum LibrarySort {
   recentes('Adicionados recentemente'),
@@ -38,13 +39,13 @@ class _GameLibraryState extends State<GameLibrary> {
   }
 
   List<Game> _visibleGames(List<Game> all) {
-    final query = _query.trim().toLowerCase();
+    final query = normalize(_query.trim());
     final list = all.where((g) {
       if (_filter != null && g.status != _filter) return false;
       if (query.isEmpty) return true;
-      return g.name.toLowerCase().contains(query) ||
-          (g.genre?.toLowerCase().contains(query) ?? false) ||
-          g.tags.any((t) => t.toLowerCase().contains(query));
+      return normalize(g.name).contains(query) ||
+          normalize(g.genre ?? '').contains(query) ||
+          g.tags.any((t) => normalize(t).contains(query));
     }).toList();
 
     switch (_sort) {
