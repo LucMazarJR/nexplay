@@ -38,6 +38,10 @@ Future<Game> addCatalogGame(
   final client = CatalogScope.of(context);
   final library = LibraryScope.read(context);
   final full = await withDetails(client, catalogGame);
+  // Dois toques em telas diferentes enquanto os detalhes carregavam.
+  for (final owned in library.games) {
+    if (owned.rawgId == catalogGame.id) return owned;
+  }
   final game = full.toGame(status: status, platform: platform);
   await library.add(game);
   return game;

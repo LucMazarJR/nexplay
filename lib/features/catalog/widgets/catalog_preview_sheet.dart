@@ -6,10 +6,10 @@ import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
+import 'package:nexplay/features/library/state/library_controller.dart';
 
-/// Mostra os detalhes de um jogo do RAWG que ainda não está na biblioteca.
+/// Mostra os detalhes de um jogo do RAWG e deixa adicionar à biblioteca.
 Future<void> showCatalogPreview(BuildContext context, CatalogGame game) {
-  final client = CatalogScope.of(context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -17,30 +17,57 @@ Future<void> showCatalogPreview(BuildContext context, CatalogGame game) {
       expand: false,
       initialChildSize: 0.7,
       maxChildSize: 0.92,
-      builder: (context, scrollController) => _CatalogPreview(
-        game: game,
-        details: withDetails(client, game),
-        scrollController: scrollController,
-      ),
+      builder: (context, scrollController) =>
+          _CatalogPreview(game: game, scrollController: scrollController),
     ),
   );
 }
 
-class _CatalogPreview extends StatelessWidget {
-  const _CatalogPreview({
-    required this.game,
-    required this.details,
-    required this.scrollController,
-  });
+class _CatalogPreview extends StatefulWidget {
+  const _CatalogPreview({required this.game, required this.scrollController});
 
   final CatalogGame game;
-  final Future<CatalogGame> details;
   final ScrollController scrollController;
 
   @override
+  State<_CatalogPreview> createState() => _CatalogPreviewState();
+}
+
+class _CatalogPreviewState extends State<_CatalogPreview> {
+  /// Começa com o que veio da lista e ganha a descrição quando ela chega.
+  late CatalogGame _game = widget.game;
+  bool _loadingDetails = true;
+  bool _adding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetails();
+  }
+
+  Future<void> _loadDetails() async {
+    final full = await withDetails(CatalogScope.of(context), widget.game);
+    if (!mounted) return;
+    setState(() {
+      _game = full;
+      _loadingDetails = false;
+    });
+  }
+
+  Future<void> _add() async {
+    setState(() => _adding = true);
+    await addCatalogGame(context, _game);
+    if (mounted) setState(() => _adding = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final game = _game;
+    final inLibrary = LibraryScope.of(context)
+        .contains(rawgId: game.id, name: game.name);
+
     return ListView(
-      controller: scrollController,
+      controller: widget.scrollController,
       padding: EdgeInsets.fromLTRB(
         20,
         0,
@@ -112,25 +139,36 @@ class _CatalogPreview extends StatelessWidget {
             children: [for (final tag in game.tags) TagPill(tag)],
           ),
         ],
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: inLibrary || _adding ? null : _add,
+          icon: _adding
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                )
+              : Icon(
+                  inLibrary ? Icons.check_rounded : Icons.add_rounded,
+                  size: 22,
+                ),
+          label: Text(
+            inLibrary ? 'Já está na biblioteca' : 'Adicionar à biblioteca',
+          ),
+        ),
         const SizedBox(height: 24),
         const SectionLabel('Sobre', trailing: RawgCredit()),
         const SizedBox(height: 10),
-        FutureBuilder<CatalogGame>(
-          future: details,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            final description = snapshot.data?.description;
-            return Text(
-              description ?? 'Sem descrição disponível.',
-              style: AppText.body,
-            );
-          },
-        ),
+        if (_loadingDetails)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          Text(
+            game.description ?? 'Sem descrição disponível.',
+            style: AppText.body,
+          ),
       ],
     );
   }
