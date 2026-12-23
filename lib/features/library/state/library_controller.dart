@@ -155,6 +155,12 @@ class LibraryController extends ChangeNotifier {
     await _store.saveSignals(_signals);
   }
 
+  /// Apaga um gesto que a pessoa desfez.
+  Future<void> forgetSignal(SwipeSignal signal) async {
+    _signals = _signals.where((s) => !identical(s, signal)).toList();
+    await _store.saveSignals(_signals);
+  }
+
   Future<void> _persist() async {
     notifyListeners();
     await _store.saveGames(_games);

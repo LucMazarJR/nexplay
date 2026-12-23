@@ -85,6 +85,20 @@ class _DeckItem {
   String? get imagePath => game?.coverPath;
 }
 
+/// Um gesto feito, com o que é preciso para desfazer.
+class _Swipe {
+  const _Swipe(this.item, this.mode, this.signal, {this.addedId});
+
+  final _DeckItem item;
+  final PickMode mode;
+  final SwipeSignal signal;
+
+  /// O jogo que entrou na biblioteca, quando era uma sugestão do RAWG.
+  final String? addedId;
+
+  bool get liked => signal.liked;
+}
+
 class PickPage extends StatefulWidget {
   const PickPage({super.key});
 
@@ -102,6 +116,12 @@ class _PickPageState extends State<PickPage> {
 
   /// Conta os gestos; entra na chave do card para cada card ser "novo".
   int _swipes = 0;
+
+  /// Gestos desta sessão, para o botão Voltar.
+  final List<_Swipe> _history = [];
+
+  /// De que lado o card da frente está voltando, depois de um Voltar.
+  int? _comingFrom;
 
   /// Ids da fila, na ordem do baralho. Fica guardada para a ordem não mudar
   /// sozinha: só é refeita depois de um gesto, ao trocar o filtro ou quando
@@ -347,7 +367,10 @@ class _PickPageState extends State<PickPage> {
 
   void _setMode(PickMode mode) {
     if (mode == _mode) return;
-    setState(() => _mode = mode);
+    setState(() {
+      _mode = mode;
+      _comingFrom = null;
+    });
     if (mode == PickMode.novos && _suggestions.isEmpty) _loadSuggestions();
   }
 
@@ -373,6 +396,8 @@ class _PickPageState extends State<PickPage> {
     final sameCatalog = listEquals(filter.catalogLabels, _filter.catalogLabels);
     setState(() {
       _filter = filter;
+      _history.clear();
+      _comingFrom = null;
       _queue = [];
       _rankQueue();
       if (!sameCatalog) _resetSuggestions();
@@ -384,30 +409,82 @@ class _PickPageState extends State<PickPage> {
   void _drawRandom() {
     final id = _queue[1 + Random().nextInt(_queue.length - 1)];
     setState(() {
-      _seen.remove(id);
-      _queue = [id, ..._queue.where((other) => other != id)];
+      _comingFrom = null;
+      _bringToFront(id);
     });
+  }
+
+  void _bringToFront(String id) {
+    _seen.remove(id);
+    _queue = [id, ..._queue.where((other) => other != id)];
+  }
+
+  /// O último gesto desta aba que dá para desfazer. Um jogo que mudou depois
+  /// dele (começou a ser jogado, por exemplo) fica como está.
+  _Swipe? _lastSwipe(LibraryController library) {
+    for (final swipe in _history.reversed) {
+      if (swipe.mode == _mode && _canUndo(swipe, library)) return swipe;
+    }
+    return null;
+  }
+
+  bool _canUndo(_Swipe swipe, LibraryController library) {
+    final _DeckItem(:game, :catalog) = swipe.item;
+    if (game != null) {
+      return swipe.liked
+          ? library.byId(game.id)?.upNextAt != null
+          : _queue.contains(game.id);
+    }
+    return swipe.liked
+        ? library.byId(swipe.addedId!)?.status == GameStatus.novo
+        : !library.contains(rawgId: catalog!.id, name: catalog.name);
+  }
+
+  /// Desfaz o último gesto e traz o card de volta.
+  Future<void> _goBack() async {
+    final library = LibraryScope.read(context);
+    final swipe = _lastSwipe(library);
+    if (swipe == null) return;
+    final game = swipe.item.game;
+
+    unawaited(library.forgetSignal(swipe.signal));
+    final saving = switch (swipe) {
+      _Swipe(liked: false) => null,
+      _Swipe(:final addedId?) => library.remove(addedId),
+      _ => library.setUpNext(game!.id, false),
+    };
+    setState(() {
+      _history.remove(swipe);
+      _swipes++;
+      _comingFrom = swipe.liked ? 1 : -1;
+      if (game != null) {
+        _bringToFront(game.id);
+      } else {
+        _dismissed.remove(swipe.item.catalog!.id);
+      }
+    });
+    await saving;
   }
 
   Future<void> _handleSwipe(_DeckItem item, bool liked) async {
     final library = LibraryScope.read(context);
     final client = CatalogScope.of(context);
     final game = item.game;
+    final added = liked ? item.catalog?.toGame(status: GameStatus.novo) : null;
 
-    unawaited(
-      library.recordSignal(
-        SwipeSignal(
-          gameName: item.title,
-          liked: liked,
-          source: _mode.name,
-          at: DateTime.now(),
-          gameId: game?.id,
-          rawgId: item.catalog?.id ?? game?.rawgId,
-          genre: item.genre,
-          tags: item.tags,
-        ),
-      ),
+    final signal = SwipeSignal(
+      gameName: item.title,
+      liked: liked,
+      source: _mode.name,
+      at: DateTime.now(),
+      gameId: game?.id,
+      rawgId: item.catalog?.id ?? game?.rawgId,
+      genre: item.genre,
+      tags: item.tags,
     );
+    unawaited(library.recordSignal(signal));
+    _history.add(_Swipe(item, _mode, signal, addedId: added?.id));
+    _comingFrom = null;
 
     if (game != null) {
       final saving = liked ? library.setUpNext(game.id, true) : null;
@@ -427,9 +504,8 @@ class _PickPageState extends State<PickPage> {
       _dismissed.add(catalog.id);
     });
     _maybeLoadMore(library);
-    if (!liked) return;
+    if (added == null) return;
 
-    final added = catalog.toGame(status: GameStatus.novo);
     await library.add(added);
     unawaited(_fillDetails(client, library, added.id, catalog));
     if (mounted) await _showMatch(item, added.id);
@@ -502,6 +578,7 @@ class _PickPageState extends State<PickPage> {
       PickMode.proximos => const <_DeckItem>[],
     };
     final current = deck.isEmpty ? null : deck.first;
+    final canGoBack = _lastSwipe(library) != null;
     // O que é da biblioteca não vale para os jogos do RAWG.
     final activeFilters = switch (_mode) {
       PickMode.fila => _filter.labels,
@@ -597,14 +674,18 @@ class _PickPageState extends State<PickPage> {
                       child: current == null ? _buildEmpty() : _buildDeck(deck),
                     ),
             ),
-            if (current != null)
+            // Sem cards, o Voltar ainda serve para quem passou o último.
+            if (current != null || canGoBack)
               Padding(
                 padding: const EdgeInsets.only(top: 14, bottom: 16),
                 child: _ActionRow(
                   likeLabel: _mode.likeLabel,
                   likeIcon: _mode.likeIcon,
+                  onBack: canGoBack ? _goBack : null,
                   onSkip: () => _cardKey.currentState?.swipe(false),
-                  onDetails: () => _openDetails(current),
+                  onDetails: current == null
+                      ? null
+                      : () => _openDetails(current),
                   onLike: () => _cardKey.currentState?.swipe(true),
                 ),
               ),
@@ -640,6 +721,7 @@ class _PickPageState extends State<PickPage> {
             key: _cardKey,
             likeLabel: _mode.likeLabel,
             progress: _dragProgress,
+            comingFrom: _comingFrom,
             onSwipe: (liked) => _handleSwipe(current, liked),
             // A chave de valor garante um card novo (sem o arrasto anterior).
             child: KeyedSubtree(
@@ -878,6 +960,7 @@ class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.likeLabel,
     required this.likeIcon,
+    required this.onBack,
     required this.onSkip,
     required this.onDetails,
     required this.onLike,
@@ -885,8 +968,13 @@ class _ActionRow extends StatelessWidget {
 
   final String likeLabel;
   final IconData likeIcon;
+
+  /// Nulo quando não há gesto para desfazer.
+  final VoidCallback? onBack;
   final VoidCallback onSkip;
-  final VoidCallback onDetails;
+
+  /// Nulo quando não há card na frente: aí só o Voltar aparece.
+  final VoidCallback? onDetails;
   final VoidCallback onLike;
 
   @override
@@ -911,39 +999,41 @@ class _ActionRow extends StatelessWidget {
       );
     }
 
+    /// Os dois das pontas são menores; os do meio são os do gesto.
+    Widget small(Widget button, String label) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: labeled(button, label),
+    );
+
     final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 24,
       children: [
-        labeled(
+        small(
           RoundIconButton(
-            icon: Icons.close_rounded,
-            iconSize: 28,
-            tooltip: 'Pular',
-            onPressed: onSkip,
-            size: 64,
+            icon: Icons.undo_rounded,
+            tooltip: 'Voltar ao card anterior',
+            onPressed: onBack,
+            size: 52,
             background: AppColors.surface,
           ),
-          'Pular',
+          'Voltar',
         ),
-        const SizedBox(width: 30),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: labeled(
+        if (onDetails != null) ...[
+          labeled(
             RoundIconButton(
-              icon: Icons.info_outline_rounded,
-              tooltip: 'Ver detalhes do jogo',
-              onPressed: onDetails,
-              size: 52,
+              icon: Icons.close_rounded,
+              iconSize: 28,
+              tooltip: 'Pular',
+              onPressed: onSkip,
+              size: 64,
               background: AppColors.surface,
             ),
-            'Detalhes',
+            'Pular',
           ),
-        ),
-        const SizedBox(width: 30),
-        labeled(
-          SizedBox(
-            child: Semantics(
+          labeled(
+            Semantics(
               button: true,
               child: Tooltip(
                 message: likeLabel,
@@ -966,10 +1056,20 @@ class _ActionRow extends StatelessWidget {
                 ),
               ),
             ),
+            likeLabel,
+            strong: true,
           ),
-          likeLabel,
-          strong: true,
-        ),
+          small(
+            RoundIconButton(
+              icon: Icons.info_outline_rounded,
+              tooltip: 'Ver detalhes do jogo',
+              onPressed: onDetails,
+              size: 52,
+              background: AppColors.surface,
+            ),
+            'Detalhes',
+          ),
+        ],
       ],
     );
     // Com fonte muito grande em tela estreita, encolhe em vez de estourar.

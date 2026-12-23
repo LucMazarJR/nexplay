@@ -13,9 +13,14 @@ class SwipeCard extends StatefulWidget {
     required this.likeLabel,
     this.skipLabel = 'Pular',
     this.progress,
+    this.comingFrom,
   });
 
   final Widget child;
+
+  /// O card está voltando para a tela: 1 entra pela direita e -1 pela esquerda.
+  /// Nulo é um card novo, que já nasce no lugar.
+  final int? comingFrom;
 
   /// Recebe o quanto o card já saiu do lugar, de 0 a 1, para quem está atrás
   /// acompanhar o gesto.
@@ -49,22 +54,31 @@ class SwipeCardState extends State<SwipeCard>
           final animation = _animation;
           if (animation != null) _moveTo(animation.value);
         });
+    _placeNewCard();
   }
 
   @override
   void didUpdateWidget(SwipeCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Chegou outro card (chave diferente): volta para o centro.
-    if (widget.child.key != oldWidget.child.key) {
-      _controller.stop();
-      _animation = null;
-      _offset = Offset.zero;
-      _leaving = false;
-      // Depois do frame: não dá para avisar outro widget no meio do build.
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => widget.progress?.value = 0,
-      );
-    }
+    // Chegou outro card (chave diferente).
+    if (widget.child.key != oldWidget.child.key) _placeNewCard();
+  }
+
+  void _placeNewCard() {
+    _controller.stop();
+    _animation = null;
+    _leaving = false;
+    final from = widget.comingFrom;
+    _offset = from == null ? Offset.zero : Offset(from * _width * 1.4, 30);
+    // Depois do frame: não dá para avisar outro widget no meio do build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (from == null || _reduceMotion) {
+        _moveTo(Offset.zero);
+      } else {
+        _animateTo(Offset.zero);
+      }
+    });
   }
 
   void _moveTo(Offset offset) {

@@ -66,6 +66,11 @@ Future<void> skip(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> goBack(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Voltar ao card anterior'));
+  await tester.pumpAndSettle();
+}
+
 /// Um jogo para continuar; sem [daysAgo], não há registro da última vez.
 Game startedGame(String name, {int? daysAgo}) {
   final game = testGame(name, status: GameStatus.continuar);
@@ -470,6 +475,116 @@ void main() {
       await tester.pumpAndSettle();
       expect(library.upNext, isEmpty);
       expect(find.text('Nada separado ainda'), findsOneWidget);
+    });
+  });
+
+  group('voltar', () {
+    testWidgets('desfaz os gestos, do último para o primeiro', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [for (var i = 0; i < 6; i++) testGame('$i jogo')],
+      );
+      await openPick(tester);
+      final first = topCard(library);
+      await goBack(tester);
+      expect(topCard(library), first, reason: 'ainda não há o que desfazer');
+
+      await skip(tester);
+      final second = topCard(library);
+      await like(tester);
+      expect(library.upNext.single.name, second);
+      expect(library.signals, hasLength(2));
+
+      await goBack(tester);
+      expect(topCard(library), second);
+      expect(library.upNext, isEmpty);
+      expect(library.signals.single.gameName, first);
+
+      await goBack(tester);
+      expect(topCard(library), first);
+      expect(library.signals, isEmpty);
+    });
+
+    testWidgets('o card entra pelo lado de onde saiu', (tester) async {
+      await pumpApp(tester, games: [testGame('Celeste'), testGame('Hades')]);
+      await openPick(tester);
+      final center = tester.getCenter(find.byType(SwipeCard)).dx;
+      Future<double> positionAfterBack() async {
+        await tester.tap(find.byTooltip('Voltar ao card anterior'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final card = find.descendant(
+          of: find.byType(SwipeCard),
+          matching: find.byType(KeyedSubtree),
+        );
+        final position = tester.getCenter(card.first).dx;
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(card.first).dx, center);
+        return position;
+      }
+
+      await skip(tester);
+      expect(await positionAfterBack(), lessThan(center));
+      await like(tester);
+      expect(await positionAfterBack(), greaterThan(center));
+    });
+
+    testWidgets('vale para o último card do baralho', (tester) async {
+      final library = await pumpApp(tester, games: [testGame('Celeste')]);
+      await openPick(tester);
+      await like(tester);
+      expect(find.text('Nada para escolher'), findsOneWidget);
+      await goBack(tester);
+      expect(topCard(library), 'Celeste');
+      expect(library.upNext, isEmpty);
+    });
+
+    testWidgets('não mexe no jogo que já começou a ser jogado', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [testGame('Celeste'), testGame('Hades')],
+      );
+      await openPick(tester);
+      await like(tester);
+      final liked = library.upNext.single;
+      await library.setStatus(liked.id, GameStatus.jogando);
+      await tester.pumpAndSettle();
+      final front = topCard(library);
+      await goBack(tester);
+      expect(library.byId(liked.id)!.status, GameStatus.jogando);
+      expect(onFrontCard(front), findsOneWidget);
+    });
+
+    testWidgets('tira da biblioteca o jogo novo que tinha entrado', (
+      tester,
+    ) async {
+      final library = await pumpApp(
+        tester,
+        catalog: RawgClient(
+          apiKey: 'teste',
+          httpClient: MockClient(
+            (request) async =>
+                rawgResponse([rawgGame(1, 'Pista'), rawgGame(2, 'Rampa')]),
+          ),
+        ),
+      );
+      await openPick(tester);
+      await tester.tap(find.text('Jogos novos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Quero'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver mais jogos'));
+      await tester.pumpAndSettle();
+      expect(library.games.single.name, 'Pista');
+
+      await goBack(tester);
+      expect(library.games, isEmpty);
+      expect(onFrontCard('Pista'), findsOneWidget);
+
+      await skip(tester);
+      expect(onFrontCard('Rampa'), findsOneWidget);
+      await goBack(tester);
+      expect(onFrontCard('Pista'), findsOneWidget);
     });
   });
 
