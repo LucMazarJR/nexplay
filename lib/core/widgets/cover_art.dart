@@ -101,19 +101,21 @@ class CoverArt extends StatelessWidget {
 
     final path = imagePath;
     final url = imageUrl;
-    ImageProvider? image;
+    ImageProvider? small;
+    ImageProvider? large;
     if (path != null && path.isNotEmpty) {
-      image = FileImage(File(path));
+      small = large = FileImage(File(path));
     } else if (url != null && url.isNotEmpty) {
-      image = NetworkImage(url);
+      small = NetworkImage(rawgCoverUrl(url, small: true));
+      large = NetworkImage(rawgCoverUrl(url, small: false));
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox.expand(
-        child: image == null
+        child: small == null || large == null
             ? generated
-            : _CoverImage(image: image, placeholder: generated),
+            : _CoverImage(small: small, large: large, placeholder: generated),
       ),
     );
   }
@@ -122,12 +124,26 @@ class CoverArt extends StatelessWidget {
 /// Lado máximo, em dp, de uma capa pequena (grade, listas, miniaturas).
 const double _smallCoverSide = 180;
 
+/// Endereço da capa no tamanho certo. O RAWG guarda a imagem em até 1920x1080
+/// (uns 500 KB) e entrega versões menores pela própria URL. Qualquer outro
+/// endereço volta como veio.
+String rawgCoverUrl(String url, {required bool small}) =>
+    url.replaceFirstMapped(
+      RegExp(r'^(https://media\.rawg\.io/media/)((games|screenshots)/)'),
+      (m) => '${m[1]}${small ? 'crop/600/400' : 'resize/1280/-'}/${m[2]}',
+    );
+
 /// Imagem da capa. As capas pequenas usam uma versão reduzida: decodificar a
 /// imagem inteira (1920x1080 no RAWG) gastaria uns 8 MB para cada uma.
 class _CoverImage extends StatelessWidget {
-  const _CoverImage({required this.image, required this.placeholder});
+  const _CoverImage({
+    required this.small,
+    required this.large,
+    required this.placeholder,
+  });
 
-  final ImageProvider image;
+  final ImageProvider small;
+  final ImageProvider large;
   final Widget placeholder;
 
   @override
@@ -138,7 +154,7 @@ class _CoverImage extends StatelessWidget {
     final side = (_smallCoverSide * 2 * MediaQuery.devicePixelRatioOf(context))
         .round();
     final reduced = ResizeImage(
-      image,
+      small,
       width: side,
       height: side,
       policy: ResizeImagePolicy.fit,
@@ -148,7 +164,7 @@ class _CoverImage extends StatelessWidget {
       builder: (context, constraints) {
         final isSmall = constraints.biggest.longestSide <= _smallCoverSide;
         return Image(
-          image: isSmall ? reduced : image,
+          image: isSmall ? reduced : large,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => placeholder,
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {

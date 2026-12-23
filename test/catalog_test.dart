@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/state/catalog_feed.dart';
@@ -53,8 +54,8 @@ RawgClient fakeRawg(
 /// dá para saber se o texto cabe.
 Future<void> loadAppFonts() async {
   for (final (family, files) in [
-    ('Barlow', ['Barlow-Regular', 'Barlow-SemiBold', 'Barlow-Bold']),
-    ('Barlow Condensed', ['BarlowCondensed-Bold']),
+    ('DM Sans', ['DMSans-Regular', 'DMSans-SemiBold', 'DMSans-Bold']),
+    ('Bricolage Grotesque', ['BricolageGrotesque-Bold']),
   ]) {
     final loader = FontLoader(family);
     for (final file in files) {
@@ -77,10 +78,20 @@ void main() {
       'background_image': url,
     }).imageUrl;
 
-    test('pede a versão reduzida, uma vez só', () {
-      const small = 'https://media.rawg.io/media/resize/640/-/games/a/b.jpg';
-      expect(cover('https://media.rawg.io/media/games/a/b.jpg'), small);
-      expect(cover(small), small);
+    test('pede o tamanho certo para cada lugar', () {
+      const base = 'https://media.rawg.io/media';
+      for (final folder in ['games', 'screenshots']) {
+        final url = '$base/$folder/a/b.jpg';
+        final small = rawgCoverUrl(url, small: true);
+        expect(small, '$base/crop/600/400/$folder/a/b.jpg');
+        expect(
+          rawgCoverUrl(url, small: false),
+          '$base/resize/1280/-/$folder/a/b.jpg',
+        );
+        expect(rawgCoverUrl(small, small: false), small, reason: 'já reduzida');
+      }
+      const other = 'https://exemplo.com/media/games/a.jpg';
+      expect(rawgCoverUrl(other, small: true), other);
     });
 
     test('aceita URL ausente ou de outro formato', () {

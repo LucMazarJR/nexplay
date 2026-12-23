@@ -164,9 +164,7 @@ def slim(game, details):
         "id": game["id"],
         "name": game["name"],
         "released": game.get("released"),
-        "background_image": (game.get("background_image") or "").replace(
-            "/media/games/", "/media/resize/640/-/games/"
-        ) or None,
+        "background_image": game.get("background_image"),
         "playtime": game.get("playtime"),
         "rating": game.get("rating"),
         "genres": slugs(game.get("genres")),
