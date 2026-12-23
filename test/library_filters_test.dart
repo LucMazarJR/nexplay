@@ -202,6 +202,29 @@ void main() {
       expect(find.text('4 jogos na sua coleção'), findsOneWidget);
     });
 
+    testWidgets('busca sem resultado na aba mostra todos', (tester) async {
+      await pumpApp(
+        tester,
+        games: [
+          testGame('Hades', status: GameStatus.jogando),
+          testGame('Celeste'),
+        ],
+      );
+      await tester.tap(find.bySemanticsLabel('Jogando, 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Celeste'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'cele');
+      await tester.pumpAndSettle();
+      expect(find.text('Celeste'), findsOneWidget);
+
+      // Limpar a busca volta para a aba em que a pessoa estava.
+      await tester.tap(find.byTooltip('Limpar busca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Celeste'), findsNothing);
+      expect(find.text('Hades'), findsOneWidget);
+    });
+
     testWidgets('a busca acompanha a edição do jogo', (tester) async {
       final library = await pumpApp(tester, games: games);
       await tester.enterText(find.byType(TextField).first, 'estrategia');

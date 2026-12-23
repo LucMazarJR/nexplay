@@ -28,6 +28,7 @@ class _GameLibraryState extends State<GameLibrary> {
   /// outro objeto e o texto é refeito.
   final _searchTexts = Expando<String>();
 
+  /// A aba que a pessoa escolheu. A que aparece é a [_visibleStatus].
   GameStatus? _status;
   String _query = '';
   LibraryFilter _filter = const LibraryFilter();
@@ -78,9 +79,20 @@ class _GameLibraryState extends State<GameLibrary> {
     [game.name, ?game.genre, ...game.tags].join('\n'),
   );
 
-  List<Game> _withStatus(List<Game> games) => _status == null
-      ? games
-      : games.where((g) => g.status == _status).toList();
+  /// A aba mostrada. Quando a busca só acha jogos em outras abas, mostra
+  /// "Todos" em vez de uma lista vazia; ao limpar a busca, volta sozinha.
+  GameStatus? _visibleStatus(List<Game> matching) {
+    final found = matching.any((g) => g.status == _status);
+    final elsewhere = _query.trim().isNotEmpty && matching.isNotEmpty;
+    return !found && elsewhere ? null : _status;
+  }
+
+  List<Game> _withStatus(List<Game> matching) {
+    final status = _visibleStatus(matching);
+    return status == null
+        ? matching
+        : matching.where((g) => g.status == status).toList();
+  }
 
   void _sortGames(List<Game> list) {
     switch (_sort) {
@@ -334,7 +346,7 @@ class _GameLibraryState extends State<GameLibrary> {
           ),
           const SizedBox(height: 8),
           TextTabs<GameStatus?>(
-            value: _status,
+            value: _visibleStatus(matching),
             onChanged: (status) => setState(() => _status = status),
             options: [
               (null, 'Todos', matching.length),
