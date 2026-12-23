@@ -24,7 +24,7 @@ void main() {
     final library = await pumpApp(tester);
 
     // Sem chave do RAWG, o botão abre direto o formulário manual.
-    await tester.tap(find.text('Adicionar'));
+    await tester.tap(find.byTooltip('Adicionar'));
     await tester.pumpAndSettle();
     expect(find.text('Adicionar jogo'), findsOneWidget);
 
@@ -51,7 +51,7 @@ void main() {
   testWidgets('não deixa adicionar o mesmo jogo duas vezes', (tester) async {
     final library = await pumpApp(tester, games: [testGame('Hades')]);
 
-    await tester.tap(find.text('Adicionar'));
+    await tester.tap(find.byTooltip('Adicionar'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'hades');
     await tester.tap(find.text('Salvar jogo'));
@@ -184,7 +184,7 @@ void main() {
     await tester.tap(find.byTooltip('Buscar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ENTENDI ASSIM'), findsOneWidget);
+    expect(find.text('Entendi assim'), findsOneWidget);
     expect(find.text('Stardew Valley'), findsOneWidget);
     expect(find.text('Elden Ring'), findsNothing);
   });
@@ -252,7 +252,7 @@ void main() {
       final calls = <Uri>[];
       final library = await pumpApp(tester, catalog: fakeRawg(calls));
 
-      await tester.tap(find.text('Adicionar'));
+      await tester.tap(find.byTooltip('Adicionar'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'hollow');
       await tester.pump(const Duration(milliseconds: 500));

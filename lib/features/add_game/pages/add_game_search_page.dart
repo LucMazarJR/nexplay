@@ -202,15 +202,8 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
                       ),
                     ),
               contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: AppColors.accent,
-                  width: 1.5,
-                ),
-              ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
                 borderSide: const BorderSide(
                   color: AppColors.accent,
                   width: 1.5,
@@ -382,12 +375,7 @@ class _ResultRow extends StatelessWidget {
       selected: selected,
       child: Material(
         color: selected ? AppColors.accentSurface : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: selected ? AppColors.accentBorder : Colors.transparent,
-          ),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -401,7 +389,7 @@ class _ResultRow extends StatelessWidget {
                   child: CoverArt(
                     title: game.name,
                     imageUrl: game.imageUrl,
-                    radius: 10,
+                    radius: 6,
                     monoSize: 20,
                   ),
                 ),
@@ -501,7 +489,7 @@ class _SelectedPanel extends StatelessWidget {
       ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         border: Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
@@ -535,7 +523,7 @@ class _SelectedPanel extends StatelessWidget {
                   child: CoverArt(
                     title: game.name,
                     imageUrl: game.imageUrl,
-                    radius: 12,
+                    radius: 6,
                     monoSize: 26,
                   ),
                 ),
@@ -576,11 +564,7 @@ class _SelectedPanel extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (final item in autoFilled) _CheckPill(item)],
-            ),
+            Text(autoFilled.join(' · '), style: const TextStyle(fontSize: 15)),
             if (game.platforms.length > 1) ...[
               const SizedBox(height: 18),
               const Text(
@@ -612,7 +596,9 @@ class _SelectedPanel extends StatelessWidget {
                             ? AppColors.accentBorderStrong
                             : AppColors.border,
                       ),
-                      shape: const StadiumBorder(),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                      ),
                     ),
                 ],
               ),
@@ -655,39 +641,6 @@ class _SelectedPanel extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CheckPill extends StatelessWidget {
-  const _CheckPill(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.check_rounded,
-            size: 15,
-            color: AppColors.statusFinalizado,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, color: AppColors.textSoft),
-          ),
-        ],
       ),
     );
   }

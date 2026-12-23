@@ -294,7 +294,7 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
         child: FilledButton.icon(
           onPressed: _saving ? null : _save,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          icon: const Icon(Icons.check_rounded, size: 22),
+          icon: const Icon(Icons.save_outlined, size: 22),
           label: Text(_isEditing ? 'Salvar alterações' : 'Salvar jogo'),
         ),
       ),
@@ -444,10 +444,7 @@ class _OnlineSearchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.accentSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.accentBorder),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -455,19 +452,7 @@ class _OnlineSearchCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.accentContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.travel_explore_rounded,
-                  color: AppColors.accentText,
-                  size: 22,
-                ),
-              ),
+              const Icon(Icons.search_rounded, color: AppColors.accentSoft),
               const SizedBox(width: 12),
               const Expanded(
                 child: Column(
@@ -559,11 +544,11 @@ class _CoverPicker extends StatelessWidget {
                   ],
                 )
               : CustomPaint(
-                  foregroundPainter: const DashedBorderPainter(radius: 16),
+                  foregroundPainter: const DashedBorderPainter(radius: 8),
                   child: Container(
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -620,7 +605,7 @@ class _Dropdown extends StatelessWidget {
             style: TextStyle(color: AppColors.textFaint),
           ),
           dropdownColor: AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
             color: AppColors.textMuted,
@@ -662,10 +647,8 @@ class _TagToggle extends StatelessWidget {
       selected: selected,
       child: Material(
         color: selected ? AppColors.accentContainer : AppColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? AppColors.accentBorderStrong : AppColors.border,
-          ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -711,10 +694,12 @@ class _NewTagButton extends StatelessWidget {
     return Semantics(
       button: true,
       child: CustomPaint(
-        painter: const DashedBorderPainter(radius: 22, strokeWidth: 1),
+        painter: const DashedBorderPainter(radius: 8, strokeWidth: 1),
         child: Material(
           color: Colors.transparent,
-          shape: const StadiumBorder(),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

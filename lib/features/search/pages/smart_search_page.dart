@@ -139,23 +139,11 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
                         child: const Text('Buscar', style: AppText.pageTitle),
                       ),
                       const SizedBox(width: 10),
-                      Container(
-                        height: 24,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.accentBorderStrong,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Text(
-                          'Beta',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accentText,
-                          ),
+                      const Text(
+                        'Beta',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textFaint,
                         ),
                       ),
                     ],
@@ -190,8 +178,10 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
                           color: AppColors.textSoft,
                         ),
                         backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.border),
-                        shape: const StadiumBorder(),
+                        side: BorderSide.none,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                        ),
                       ),
                   ],
                 ),
@@ -316,9 +306,7 @@ class _SmartSearchPageState extends State<SmartSearchPage> {
                         icon: Icons.add_rounded,
                         tooltip: 'Adicionar ${game.name} à biblioteca',
                         onPressed: () => _add(game),
-                        background: Colors.transparent,
-                        borderColor: AppColors.borderStrong,
-                        radius: 14,
+                        background: AppColors.surface,
                       ),
               ),
             ),
@@ -351,8 +339,7 @@ class _QueryBox extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.accent, width: 1.5),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -368,6 +355,7 @@ class _QueryBox extends StatelessWidget {
             // O tema dá borda e fundo aos campos; aqui a caixa externa já faz isso.
             decoration: const InputDecoration(
               isCollapsed: true,
+              contentPadding: EdgeInsets.only(right: 8),
               filled: false,
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
@@ -393,7 +381,7 @@ class _QueryBox extends StatelessWidget {
                       width: 44,
                       height: 44,
                       child: Icon(
-                        Icons.arrow_forward_rounded,
+                        Icons.arrow_upward_rounded,
                         color: AppColors.onAccent,
                       ),
                     ),
@@ -444,9 +432,9 @@ class _CriterionChip extends StatelessWidget {
       label: 'Remover filtro ${criterion.label} ${criterion.display}',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.accentSurface,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.accentBorder),
+        color: AppColors.surfaceHigh,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -461,7 +449,7 @@ class _CriterionChip extends StatelessWidget {
                   criterion.label,
                   style: const TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.accentMuted,
+                    color: AppColors.textMuted,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -476,7 +464,7 @@ class _CriterionChip extends StatelessWidget {
                 const Icon(
                   Icons.close_rounded,
                   size: 16,
-                  color: AppColors.accentMuted,
+                  color: AppColors.textMuted,
                 ),
               ],
             ),
@@ -509,16 +497,11 @@ class _ResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
               SizedBox(
@@ -528,7 +511,7 @@ class _ResultTile extends StatelessWidget {
                   title: title,
                   imageUrl: imageUrl,
                   imagePath: imagePath,
-                  radius: 10,
+                  radius: 6,
                   monoSize: 20,
                 ),
               ),
@@ -557,30 +540,14 @@ class _ResultTile extends StatelessWidget {
                       ),
                     ),
                     if (badge != null) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        height: 22,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentContainer,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                badge!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.accentText,
-                                ),
-                              ),
-                            ),
-                          ],
+                      const SizedBox(height: 3),
+                      Text(
+                        badge!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.accentText,
                         ),
                       ),
                     ],

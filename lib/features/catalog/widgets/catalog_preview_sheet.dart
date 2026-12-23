@@ -57,7 +57,7 @@ class _CatalogPreview extends StatelessWidget {
               child: CoverArt(
                 title: game.name,
                 imageUrl: game.imageUrl,
-                radius: 14,
+                radius: 6,
                 monoSize: 36,
               ),
             ),
