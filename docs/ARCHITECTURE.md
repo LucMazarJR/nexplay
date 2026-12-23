@@ -20,15 +20,17 @@ lib/
 └── features/
     ├── home/home_shell.dart      # Barra de navegação com as 3 abas
     ├── library/                  # Biblioteca: o centro do app
-    │   ├── models/               # Game, GameStatus, SwipeSignal e opções dos formulários
-    │   ├── data/                 # GameStore (onde os jogos são salvos) e a carga inicial (seed)
+    │   ├── models/               # Game, GameStatus, SwipeSignal, LibraryFilter e opções dos formulários
+    │   ├── data/                 # GameStore (jogos salvos), LibraryViewStore (filtros) e o seed
     │   ├── state/                # LibraryController + LibraryScope
     │   ├── pages/                # Grade da biblioteca e detalhe do jogo
-    │   └── widgets/              # Card da grade e seletor de status
+    │   └── widgets/              # Card da grade, seletor de status e folha de filtros
     ├── catalog/                  # Integração com a API do RAWG
     │   ├── data/                 # RawgClient (HTTP) e traduções de gêneros/tags/plataformas
-    │   ├── models/               # CatalogGame (jogo vindo da busca online)
-    │   └── widgets/              # Folha com detalhes de um jogo do RAWG
+    │   ├── models/               # CatalogGame (jogo da busca online) e CatalogFilters
+    │   ├── state/                # CatalogFeed: lista do RAWG carregada página por página
+    │   ├── pages/                # "Ver tudo": grade com rolagem infinita
+    │   └── widgets/              # Fileiras, cards, filtros e folha de detalhes
     ├── add_game/                 # Adicionar jogo (busca online e formulário manual)
     ├── discover/                 # Cards com swipe
     └── search/                   # Busca em linguagem natural
@@ -60,6 +62,15 @@ testes é usado o `MemoryGameStore`, que guarda tudo em memória.
 Capas escolhidas da galeria são copiadas para a pasta de documentos do app (`covers/`) e o
 caminho fica salvo no jogo (`coverPath`). Capas do RAWG ficam como URL (`coverUrl`).
 
+## Filtros da biblioteca
+
+`LibraryFilter` guarda as plataformas, gêneros e tags escolhidos. No mesmo grupo as escolhas
+somam (PC ou PlayStation); entre grupos, restringem (PC e RPG). Na plataforma vale a que a pessoa
+escolheu para o jogo e, se não houver, a lista de plataformas em que ele existe.
+
+A ordenação e os filtros são lembrados pelo `LibraryViewStore` (chave `library.view.v1`). Uma opção
+que não existe mais na biblioteca é descartada ao abrir.
+
 ## Carga inicial (seed)
 
 A lista de jogos que já existia numa planilha entra no app em dois passos:
@@ -88,6 +99,10 @@ com as outras, sem ficar carregada:
   `RawgClient.isConfigured` é `false` e as telas mostram a alternativa manual.
 - O RAWG devolve tudo em inglês. `RawgMappings` traduz gêneros, tags e plataformas para os
   nomes usados no app. Tags sem tradução são descartadas.
+- "Em alta" e "Lançamentos" usam `RawgClient.popular()`, que ordena por quantas pessoas
+  adicionaram o jogo. Só carregam quando a aba Buscar é aberta, para não gastar a cota da API.
+- As capas são guardadas com a URL original. `CoverArt` pede ao RAWG o tamanho certo: pequeno na
+  grade e nas listas, 1280 px nas capas grandes.
 - Erros de rede viram `RawgException` com mensagem em português, pronta para mostrar na tela.
 
 ## Busca em linguagem natural
@@ -107,5 +122,7 @@ de linguagem mantendo o mesmo formato de saída (`List<Criterion>`).
 - `test/widget_test.dart`: fluxos das telas (adicionar, filtrar, finalizar e dar nota,
   remover, Descobrir, Buscar e adicionar pela busca online com o RAWG simulado).
 - `test/library_seed_test.dart`: importação da carga inicial.
+- `test/catalog_test.dart`: fileiras, "Ver tudo", filtros online e folha de detalhes.
+- `test/library_filters_test.dart` e `test/cover_art_test.dart`: filtros salvos e tamanho das capas.
 - `test/regression_test.dart`: erros que já aconteceram e não podem voltar.
 - `test/helpers.dart`: monta o app em tamanho de celular com uma biblioteca em memória.
