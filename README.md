@@ -42,6 +42,22 @@ e rode com:
 flutter run --dart-define-from-file=config.json
 ```
 
+### Biblioteca inicial (seed)
+
+Dá para começar com os jogos de uma planilha (colunas: nome, finalizado, onde, o que falta). Primeiro gere o arquivo `assets/seed/library.json`, que não vai para o git por ter dados pessoais:
+
+```bash
+py tool/build_seed.py planilha.xlsx
+```
+
+Com a chave do RAWG no `config.json`, os jogos ganham capa, gênero, tags e descrição. Depois rode o app com:
+
+```bash
+flutter run --dart-define=SEED_LIBRARY=true
+```
+
+Com a biblioteca vazia, importa tudo; se já houver jogos, só completa os dados do RAWG que faltam. Também dá para pôr `"SEED_LIBRARY": "true"` no `config.json`.
+
 ## Testes
 
 ```bash

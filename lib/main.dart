@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/home/home_shell.dart';
 import 'package:nexplay/features/library/data/game_store.dart';
+import 'package:nexplay/features/library/data/library_seed.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,7 +12,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final prefs = await SharedPreferences.getInstance();
-  final library = LibraryController(PrefsGameStore(prefs));
+  final store = PrefsGameStore(prefs);
+  // Ligado com --dart-define=SEED_LIBRARY=true (veja o README).
+  if (const bool.fromEnvironment('SEED_LIBRARY')) {
+    await applySeed(store, await rootBundle.loadString(seedAsset));
+  }
+  final library = LibraryController(store);
   await library.load();
 
   runApp(MyApp(library: library, catalog: RawgClient.fromEnvironment()));

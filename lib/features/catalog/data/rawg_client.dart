@@ -143,7 +143,6 @@ class RawgClient {
   }
 
   /// Converte um item da resposta do RAWG em [CatalogGame].
-  @visibleForTesting
   static CatalogGame parseGame(Map<String, dynamic> json) {
     List<String> slugs(String key, {String? inner}) {
       final list = (json[key] as List?) ?? const [];
