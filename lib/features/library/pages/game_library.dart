@@ -210,6 +210,9 @@ class _GameLibraryState extends State<GameLibrary> {
     _sortGames(games);
 
     return Scaffold(
+      appBar: widget.asList
+          ? PageBar(title: 'Lista', actions: [_buildSortButton(all.length)])
+          : null,
       floatingActionButton: widget.asList
           ? null
           : FloatingActionButton(
@@ -353,70 +356,62 @@ class _GameLibraryState extends State<GameLibrary> {
     );
   }
 
+  Widget _buildTitle(int total) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: const Text('Biblioteca', style: AppText.pageTitle),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  total == 1
+                      ? '1 jogo na sua coleção'
+                      : '$total jogos na sua coleção',
+                  style: AppText.subtitle,
+                ),
+              ],
+            ),
+          ),
+          _buildSortButton(total),
+          RoundIconButton(
+            icon: Icons.menu_rounded,
+            tooltip: 'Menu',
+            onPressed: () => Scaffold.of(context).openEndDrawer(),
+            background: Colors.transparent,
+            iconSize: 24,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortButton(int total) => RoundIconButton(
+    icon: Icons.sort_rounded,
+    tooltip: 'Ordenar',
+    onPressed: total == 0 ? null : _chooseSort,
+    background: Colors.transparent,
+    iconSize: 24,
+  );
+
   /// [matching] são os jogos que passaram pela busca e pelos filtros: as abas
   /// contam só eles, para bater com a lista.
   Widget _buildHeader(int total, List<Game> matching) {
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 16),
+      padding: EdgeInsets.only(top: widget.asList ? 4 : 24, bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                if (widget.asList) ...[
-                  RoundIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: 'Voltar',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    background: Colors.transparent,
-                    iconSize: 24,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          widget.asList ? 'Lista' : 'Biblioteca',
-                          style: AppText.pageTitle,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.asList
-                            ? _sort.label
-                            : total == 1
-                            ? '1 jogo na sua coleção'
-                            : '$total jogos na sua coleção',
-                        style: AppText.subtitle,
-                      ),
-                    ],
-                  ),
-                ),
-                RoundIconButton(
-                  icon: Icons.sort_rounded,
-                  tooltip: 'Ordenar',
-                  onPressed: total == 0 ? null : _chooseSort,
-                  background: Colors.transparent,
-                  iconSize: 24,
-                ),
-                if (!widget.asList)
-                  RoundIconButton(
-                    icon: Icons.menu_rounded,
-                    tooltip: 'Menu',
-                    onPressed: () => Scaffold.of(context).openEndDrawer(),
-                    background: Colors.transparent,
-                    iconSize: 24,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+          if (!widget.asList) ...[
+            _buildTitle(total),
+            const SizedBox(height: 16),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(

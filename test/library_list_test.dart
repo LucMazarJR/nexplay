@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Sem nota'), findsNothing, reason: 'só na ordem de nota');
 
     // A aba Biblioteca continua como estava.
-    await tester.tap(find.byTooltip('Voltar'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(GameCard), findsNWidgets(4));
     expect(find.byTooltip('Filtrar'), findsOneWidget);
@@ -85,7 +85,7 @@ void main() {
     tester.view.physicalSize = const Size(360 * 3, 700 * 3);
     await tester.pumpAndSettle();
     await openMenu(tester, 'Ver em lista');
-    await tester.tap(find.byTooltip('Voltar'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await openMenu(tester, 'Franquias');
     await tester.tap(find.textContaining('2 jogos'));

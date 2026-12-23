@@ -995,11 +995,9 @@ class _ActionRow extends StatelessWidget {
       );
     }
 
-    /// Os dois das pontas são menores; os do meio são os do gesto.
-    Widget small(Widget button, String label) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: labeled(button, label),
-    );
+    /// Os das pontas são menores, mas ficam centrados com os do gesto.
+    Widget small(Widget button, String label) =>
+        labeled(SizedBox(height: 64, child: Center(child: button)), label);
 
     final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
