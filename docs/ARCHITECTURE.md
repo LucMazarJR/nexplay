@@ -32,7 +32,7 @@ lib/
     │   ├── pages/                # "Ver tudo": grade com rolagem infinita
     │   └── widgets/              # Fileiras, cards, filtros e folha de detalhes
     ├── add_game/                 # Adicionar jogo (busca online e formulário manual)
-    ├── discover/                 # Cards com swipe
+    ├── discover/                 # Cards com swipe, filtros e recomendador (recommender.dart)
     └── search/                   # Busca em linguagem natural
 ```
 
@@ -61,6 +61,20 @@ testes é usado o `MemoryGameStore`, que guarda tudo em memória.
 
 Capas escolhidas da galeria são copiadas para a pasta de documentos do app (`covers/`) e o
 caminho fica salvo no jogo (`coverPath`). Capas do RAWG ficam como URL (`coverUrl`).
+
+## Recomendação
+
+`discover/recommender.dart` ordena os cards do Descobrir no próprio aparelho, sem servidor. Cada
+jogo vira um vetor com gênero, tags, duração e plataforma, em que o que é raro pesa mais. O gosto da
+pessoa é a média dos jogos finalizados (com a nota), dos que está jogando e dos que ela curtiu, menos
+uma parte do que pulou. Curtidas e pulos (`SwipeSignal`) perdem força com o tempo.
+
+Quem ainda não tem histórico vê a fila embaralhada, numa ordem fixa durante o dia. Os três cards da
+tela não mudam sozinhos: só os de trás são reordenados depois de um gesto.
+
+`Game.lastPlayedAt` guarda a última vez que a pessoa jogou. É marcado quando o jogo passa para
+Jogando, em "Jogar agora" e em "Joguei hoje". Sem registro ele fica nulo, e o filtro por tempo só
+mostra esse jogo em "Qualquer".
 
 ## Filtros da biblioteca
 
@@ -124,5 +138,7 @@ de linguagem mantendo o mesmo formato de saída (`List<Criterion>`).
 - `test/library_seed_test.dart`: importação da carga inicial.
 - `test/catalog_test.dart`: fileiras, "Ver tudo", filtros online e folha de detalhes.
 - `test/library_filters_test.dart` e `test/cover_art_test.dart`: filtros salvos e tamanho das capas.
+- `test/recommender_test.dart`, `test/discover_test.dart` e `test/last_played_test.dart`: ordem dos
+  cards, filtros do Descobrir, sorteio e última vez que jogou.
 - `test/regression_test.dart`: erros que já aconteceram e não podem voltar.
 - `test/helpers.dart`: monta o app em tamanho de celular com uma biblioteca em memória.
