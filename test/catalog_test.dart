@@ -339,7 +339,7 @@ void main() {
       );
       await openTab(tester, 'Descobrir');
       expect(find.text('Recomendados pra você'), findsOneWidget);
-      expect(find.text('Pelo que você jogou e curtiu de RPG'), findsOneWidget);
+      expect(find.text('Pelo seu gosto: RPG'), findsOneWidget);
       expect(find.text('Tunic'), findsOneWidget);
       expect(calls.first.queryParameters['genres'], 'role-playing-games-rpg');
     });

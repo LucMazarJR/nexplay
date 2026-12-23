@@ -74,7 +74,7 @@ List<Game> parseSeed(String json, {DateTime? now}) {
   final items = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
   return [
     for (final item in items)
-      _parseGame(item, _shuffledMoment(item['id'] as String, start)),
+      _parseGame(item, start),
   ];
 }
 
@@ -83,19 +83,19 @@ List<Game> parseSeed(String json, {DateTime? now}) {
 DateTime _shuffledMoment(String id, DateTime moment) =>
     moment.subtract(Duration(milliseconds: stableHash(id) % 60000));
 
-Game _parseGame(Map<String, dynamic> item, DateTime addedAt) {
+Game _parseGame(Map<String, dynamic> item, DateTime now) {
   final owned = (item['platforms'] as List).cast<String>();
   final base = Game(
     id: item['id'] as String,
     name: item['name'] as String,
     status: GameStatus.fromName(item['status'] as String?),
-    addedAt: addedAt,
+    addedAt: _shuffledMoment(item['id'] as String, now),
     platform: owned.length == 1 ? owned.first : null,
     platforms: owned,
     notes: item['notes'] as String? ?? '',
     stores: (item['stores'] as List? ?? const []).cast<String>(),
     endless: item['endless'] as bool? ?? false,
-    lastPlayedAt: item['recent'] == true ? addedAt : null,
+    lastPlayedAt: item['recent'] == true ? now : null,
   );
 
   final rawg = item['rawg'] as Map<String, dynamic>?;

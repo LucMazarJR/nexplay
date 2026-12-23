@@ -148,7 +148,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           header: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Text(
-              'Pelo que você jogou e curtiu de ${joinNames(_favorites)}',
+              'Pelo seu gosto: ${joinNames(_favorites)}',
               style: AppText.subtitle,
             ),
           ),

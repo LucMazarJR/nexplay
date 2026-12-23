@@ -199,20 +199,26 @@ class _FilterPickerState<T> extends State<FilterPicker<T>> {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(
             children: [
-              Flexible(child: Text(widget.title, style: _titleStyle)),
-              const SizedBox(width: 16),
               Expanded(
-                child: Text(
-                  summary,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: chosen.isEmpty
-                        ? AppColors.textMuted
-                        : AppColors.accentText,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(child: Text(widget.title, style: _titleStyle)),
+                    const SizedBox(width: 16),
+                    Flexible(
+                      child: Text(
+                        summary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: chosen.isEmpty
+                              ? AppColors.textMuted
+                              : AppColors.accentText,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
