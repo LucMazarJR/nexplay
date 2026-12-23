@@ -16,17 +16,17 @@ lib/
 │   ├── formatters.dart           # Datas em português ("12 set.", "há 3 semanas")
 │   ├── stable_hash.dart          # Número fixo a partir de um texto, para sorteios que não mudam
 │   └── widgets/
-│       ├── common.dart           # Peças pequenas: SectionLabel, TextTabs, RoundIconButton...
+│       ├── common.dart           # Peças pequenas: PageBar, SearchField, TextTabs, RoundIconButton...
 │       ├── filters.dart          # Peças das folhas de filtros
 │       └── cover_art.dart        # Capa do jogo (imagem ou capa gerada com as iniciais)
 └── features/
-    ├── home/home_shell.dart      # Barra de navegação com as 3 abas
+    ├── home/                     # Barra de navegação com as 3 abas e o menu lateral
     ├── library/                  # Biblioteca: o centro do app
-    │   ├── models/               # Game, GameStatus, SwipeSignal, LibraryFilter e opções dos formulários
+    │   ├── models/               # Game, GameStatus, Franchises, LibraryFilter e opções dos formulários
     │   ├── data/                 # GameStore (jogos salvos), LibraryViewStore (filtros) e o seed
     │   ├── state/                # LibraryController + LibraryScope
-    │   ├── pages/                # Grade da biblioteca e detalhe do jogo
-    │   ├── widgets/              # Card da grade, seletor de status e folha de filtros
+    │   ├── pages/                # Biblioteca (em grade ou em lista) e detalhe do jogo
+    │   ├── widgets/              # Card da grade, linha da lista, seletor de status e folha de filtros
     │   └── play_flow.dart        # "E Hades?": o que houve com o jogo anterior ao começar outro
     ├── catalog/                  # Integração com a API do RAWG
     │   ├── data/                 # RawgClient (HTTP), cache e traduções de gêneros/tags/plataformas
@@ -35,7 +35,8 @@ lib/
     │   ├── pages/                # "Ver tudo": grade com rolagem infinita
     │   └── widgets/              # Fileiras, cards, filtros e folha de detalhes
     ├── add_game/                 # Adicionar jogo (busca online e formulário manual)
-    ├── pick/                     # Aba Escolher: cards com swipe, Próximos, franquias e recomendador
+    ├── pick/                     # Aba Escolher: cards com swipe, Próximos e recomendador
+    ├── franchises/               # Lista de franquias e os jogos de cada uma
     ├── discover/                 # Aba Descobrir: jogos do RAWG que ainda não estão na biblioteca
     └── backup/                   # Salvar a biblioteca em um arquivo e restaurar
 ```
@@ -81,16 +82,27 @@ a tela do Android para escolher onde salvar, então o arquivo pode ir direto par
 O que muda junto com o status (datas, sair de Próximos) está em um lugar só:
 `LibraryController._afterStatusChange`.
 
-`Game.stores` diz onde o jogo está. As lojas em `GameOptions.ownedStores` contam como "já tenho".
+`Game.stores` diz onde o jogo está. As lojas em `GameOptions.ownedStores` contam como "já tenho". Sem
+nenhuma, o detalhe mostra "Ainda não tenho".
 
 ## Escolher
 
 O baralho junta os grupos de `DeckGroup` (Novos, Continuar e Sem fim), cada um com a sua parte dos
 cards. "Quero jogar" põe o jogo em Próximos (`Game.upNextAt`), e é de lá que ele vai para Jogando.
 
-`Franchises` agrupa os jogos de uma série pelo nome, e cada franquia entra com um card só: o mais
-antigo que a pessoa nunca jogou. Quando o nome engana, ela escreve a franquia no formulário
-(`Game.franchise`).
+"Voltar" desfaz o último gesto da aba: tira o jogo de Próximos (ou da biblioteca, se era uma
+sugestão) e apaga o `SwipeSignal`, para um toque errado não ensinar nada. O histórico só vale
+enquanto o app está aberto.
+
+## Franquias
+
+`Franchises` agrupa os jogos de uma série pelo nome, e cada franquia entra no Escolher com um card
+só: o mais antigo que a pessoa nunca jogou. Enquanto um jogo dela está em Jogando ou em Próximos, ela
+não aparece.
+
+Quando o nome engana, a pessoa arruma no menu Franquias, e isso fica em `Game.franchise`: nulo é
+"descubra pelo nome", um texto é a franquia escolhida e vazio é "não é de nenhuma". O
+`LibraryController.franchises` só refaz os grupos quando a biblioteca muda.
 
 ## Recomendação
 
@@ -121,7 +133,10 @@ escolheu para o jogo e, se não houver, a lista de plataformas em que ele existe
 A ordem padrão é "Mais recentes": o que entrou, mudou de status ou foi jogado por último
 (`Game.latestAt`).
 
-A ordenação e os filtros são lembrados pelo `LibraryViewStore` (chave `library.view.v1`). Uma opção
+"Ver em lista", no menu lateral, é a mesma `GameLibrary` com `asList`: linhas no lugar da grade,
+começando pelas maiores notas. Ela tem os seus próprios filtros, que não mexem na aba.
+
+A ordenação e os filtros da aba são lembrados pelo `LibraryViewStore` (chave `library.view.v1`). Uma opção
 que não existe mais na biblioteca é descartada ao abrir.
 
 ## Carga inicial (seed)
@@ -180,5 +195,6 @@ com as outras, sem ficar carregada:
 - `test/recommender_test.dart`, `test/pick_test.dart`, `test/franchises_test.dart` e
   `test/last_played_test.dart`: ordem dos cards, filtros do Escolher, Próximos, franquias e última
   vez que jogou.
+- `test/franchise_pages_test.dart` e `test/library_list_test.dart`: telas abertas pelo menu lateral.
 - `test/regression_test.dart`: erros que já aconteceram e não podem voltar.
 - `test/helpers.dart`: monta o app em tamanho de celular com uma biblioteca em memória.
