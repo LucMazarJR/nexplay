@@ -36,7 +36,7 @@ class Franchises {
   List<Game> membersWith(Game game) => _members[_keys[game.id]] ?? [game];
 
   /// Deixa um jogo de cada franquia: o mais antigo que a pessoa nunca jogou ou,
-  /// se já jogou todos, o mais antigo que ela quer rejogar. Se um deles já está
+  /// se já jogou todos, o mais antigo que ela quer continuar. Se um deles já está
   /// sendo jogado ou em Próximos, a vez da franquia já foi dada.
   List<Game> onePerFranchise(Iterable<Game> candidates) {
     final byKey = <String, List<Game>>{};

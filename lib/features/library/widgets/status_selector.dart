@@ -19,7 +19,7 @@ class StatusSelector extends StatelessWidget {
   final Color idleColor;
 
   static const _rows = [
-    [GameStatus.novo, GameStatus.jogando, GameStatus.rejogar],
+    [GameStatus.novo, GameStatus.jogando, GameStatus.continuar],
     [GameStatus.finalizado, GameStatus.larguei],
   ];
 

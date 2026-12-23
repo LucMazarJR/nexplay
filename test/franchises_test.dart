@@ -72,18 +72,18 @@ void main() {
           testGame('Halo 3', releaseYear: 2007),
           testGame('Halo 2', releaseYear: 2004),
           testGame('Halo Infinite'),
-          testGame('Halo', releaseYear: 2001, status: GameStatus.rejogar),
+          testGame('Halo', releaseYear: 2001, status: GameStatus.continuar),
           testGame('Celeste'),
         ]),
         ['Halo 2', 'Halo Infinite', 'Celeste'],
       );
     });
 
-    test('sem nenhum novo, o mais antigo para rejogar', () {
+    test('sem nenhum novo, o mais antigo para continuar', () {
       expect(
         chosen([
-          testGame('Halo 2', releaseYear: 2004, status: GameStatus.rejogar),
-          testGame('Halo', releaseYear: 2001, status: GameStatus.rejogar),
+          testGame('Halo 2', releaseYear: 2004, status: GameStatus.continuar),
+          testGame('Halo', releaseYear: 2001, status: GameStatus.continuar),
         ]),
         ['Halo'],
       );

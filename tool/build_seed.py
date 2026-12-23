@@ -28,20 +28,20 @@ CACHE = ROOT / "build/seed/rawg_cache.json"
 REPORT = ROOT / "build/seed/sem_rawg.txt"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
-STATUS = {"Sim": "finalizado", "Quase": "rejogar", "SF": "finalizado", "Não": "novo"}
-PROGRESS = ["novo", "rejogar", "finalizado"]
+STATUS = {"Sim": "finalizado", "Quase": "continuar", "SF": "finalizado", "Não": "novo"}
+PROGRESS = ["novo", "continuar", "finalizado"]
 STORES = {"Epic Games": "Epic", "PS": "PlayStation", "PS4": "PlayStation"}
 MIN_SCORE = 0.86
 
 # Opcional e fora do git, para o que o RAWG não acha do jeito que foi escrito:
 #   "nomes": {"nome na planilha": "nome certo"}
 #   "rawg": {"nome certo": "nome no RAWG"}  (null = não está lá)
-#   "jogando": ["nome certo"]  (o que está sendo jogado agora)
+#   "parei": {"nome certo": "o que falta"}  (jogado agora há pouco)
 FIXES_FILE = ROOT / "tool/seed_fixes.json"
 FIXES = json.loads(FIXES_FILE.read_text("utf-8")) if FIXES_FILE.exists() else {}
 NAMES = FIXES.get("nomes", {})
 RAWG_NAMES = FIXES.get("rawg", {})
-PLAYING = FIXES.get("jogando", [])
+PAUSED = FIXES.get("parei", {})
 
 
 def read_rows(path):
@@ -255,14 +255,16 @@ def main():
             # Nome corrigido à mão fica; os outros usam a grafia do RAWG.
             if game["name"] in NAMES.values():
                 data = {**data, "name": game["name"]}
+        paused = PAUSED.get(game["name"])
         output.append({
             "id": "seed-" + key(game["name"]).replace(" ", "-"),
             "name": game["name"],
-            "status": "jogando" if game["name"] in PLAYING else game["status"],
+            "status": "continuar" if paused else game["status"],
+            "recent": bool(paused),
             "endless": game["endless"],
             "platforms": platforms_for(game["where"]),
             "stores": stores_for(game["where"]),
-            "notes": game["todo"],
+            "notes": paused or game["todo"],
             "rawg": data,
         })
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

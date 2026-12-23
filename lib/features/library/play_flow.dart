@@ -38,14 +38,12 @@ Future<bool> settleCurrentGame(
             const _Choice(
               icon: Icons.replay_rounded,
               title: 'Volto depois',
-              subtitle: 'Vai para Rejogar',
-              status: GameStatus.rejogar,
+              subtitle: 'Vai para Continuar',
+              status: GameStatus.continuar,
             ),
             _Choice(
               icon: Icons.sports_esports_outlined,
-              title: several
-                  ? 'Continuo jogando todos'
-                  : 'Continuo jogando os dois',
+              title: several ? 'Sigo com todos' : 'Sigo com os dois',
               status: GameStatus.jogando,
             ),
             const SizedBox(height: 8),

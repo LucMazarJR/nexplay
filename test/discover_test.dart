@@ -62,9 +62,9 @@ Future<void> skip(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Um jogo para rejogar; sem [daysAgo], não há registro da última vez.
+/// Um jogo para continuar; sem [daysAgo], não há registro da última vez.
 Game startedGame(String name, {int? daysAgo}) {
-  final game = testGame(name, status: GameStatus.rejogar);
+  final game = testGame(name, status: GameStatus.continuar);
   if (daysAgo == null) return game;
   return game.copyWith(
     lastPlayedAt: DateTime.now().subtract(Duration(days: daysAgo)),
@@ -173,12 +173,12 @@ void main() {
   });
 
   group('filtro', () {
-    test('só os para rejogar, pelo tempo sem jogar', () {
+    test('só os para continuar, pelo tempo sem jogar', () {
       final now = DateTime(2026, 12, 23);
       bool matches(LastPlayed lastPlayed, DateTime? played) {
-        final game = testGame('Hades', status: GameStatus.rejogar);
+        final game = testGame('Hades', status: GameStatus.continuar);
         return DiscoverFilter(
-          groups: const {DeckGroup.rejogar},
+          groups: const {DeckGroup.continuar},
           lastPlayed: lastPlayed,
         ).matches(
           played == null ? game : game.copyWith(lastPlayedAt: played),
@@ -249,7 +249,7 @@ void main() {
       expect(find.text('Masmorra'), findsOneWidget);
     });
 
-    testWidgets('só os para rejogar, parados há um tempo', (tester) async {
+    testWidgets('só os para continuar, parados há um tempo', (tester) async {
       final library = await pumpApp(
         tester,
         games: [
@@ -263,7 +263,10 @@ void main() {
       await chooseFilters(tester, ['Novos', 'Sem fim']);
       await chooseFilters(tester, ['Mais de 1 mês']);
       expect(topCard(library), 'Parado');
-      expect(onFrontCard('Rejogar, você não joga há 3 meses'), findsOneWidget);
+      expect(
+        onFrontCard('Continuar, você não joga há 3 meses'),
+        findsOneWidget,
+      );
 
       await like(tester);
       expect(library.byId('parado')!.upNextAt, isNotNull);
@@ -278,7 +281,7 @@ void main() {
       await pumpApp(tester, games: [startedGame('Sem Registro')]);
       await openDiscover(tester);
       expect(
-        find.text('Rejogar, sem registro de quando você jogou'),
+        find.text('Continuar, sem registro de quando você jogou'),
         findsOneWidget,
       );
     });
@@ -342,7 +345,7 @@ void main() {
             genre: genre,
             platform: 'PlayStation',
             tags: ['História forte', 'Difícil', 'Relaxante'],
-            status: GameStatus.rejogar,
+            status: GameStatus.continuar,
           ),
       ],
     );
@@ -355,24 +358,24 @@ void main() {
   });
 
   group('o que entra no baralho', () {
-    test('novos, para rejogar e sem fim', () {
+    test('novos, para continuar e sem fim', () {
       DeckGroup? groupOf(GameStatus status, {bool endless = false}) =>
           DeckGroup.of(testGame('X', status: status, endless: endless));
       expect(groupOf(GameStatus.novo), DeckGroup.novos);
-      expect(groupOf(GameStatus.rejogar), DeckGroup.rejogar);
+      expect(groupOf(GameStatus.continuar), DeckGroup.continuar);
       expect(groupOf(GameStatus.finalizado), isNull);
       expect(groupOf(GameStatus.finalizado, endless: true), DeckGroup.semFim);
       expect(groupOf(GameStatus.jogando), isNull);
       expect(groupOf(GameStatus.larguei), isNull);
     });
 
-    testWidgets('o card de rejogar mostra a anotação', (tester) async {
+    testWidgets('o card de continuar mostra a anotação', (tester) async {
       await pumpApp(
         tester,
         games: [
           testGame(
             'Persona 4',
-            status: GameStatus.rejogar,
+            status: GameStatus.continuar,
           ).copyWith(notes: 'Fazer o final verdadeiro'),
         ],
       );
@@ -426,7 +429,7 @@ void main() {
       await tester.tap(find.text('Volto depois'));
       await tester.pumpAndSettle();
       expect(find.text('Bora jogar!'), findsOneWidget);
-      expect(library.byId('hades')!.status, GameStatus.rejogar);
+      expect(library.byId('hades')!.status, GameStatus.continuar);
       expect(library.byId('celeste')!.status, GameStatus.jogando);
       expect(library.byId('celeste')!.daysSincePlayed(), 0);
       expect(library.upNext, isEmpty);

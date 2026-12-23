@@ -42,27 +42,30 @@ Game _upgradeNotes(Game game, Game fresh) {
   final lines = game.notes.split('\n');
   if (!lines.any((line) => line.startsWith('Onde: '))) return game;
 
-  final playing = fresh.status == GameStatus.jogando;
+  // O seed só tem data no que a pessoa acabou de jogar, e a planilha ainda não
+  // sabia disso.
+  final recent = fresh.lastPlayedAt != null;
   final imported = switch (fresh.status) {
-    GameStatus.rejogar => GameStatus.jogando,
+    _ when recent => GameStatus.novo,
+    GameStatus.continuar => GameStatus.jogando,
     GameStatus.finalizado when fresh.endless => GameStatus.jogando,
-    GameStatus.jogando => GameStatus.novo,
     _ => fresh.status,
   };
   // Com outro status, ou com data, é porque a pessoa já mexeu nele.
   final untouched = game.status == imported && game.lastPlayedAt == null;
+  final notes = [
+    for (final line in lines)
+      if (!line.startsWith('Onde: ') && line != 'Jogo sem fim')
+        line.startsWith('Falta: ') ? line.substring(7) : line,
+  ].join('\n');
   return game.copyWith(
     addedAt: _shuffledMoment(game.id, game.addedAt),
     status: untouched ? fresh.status : null,
-    lastPlayedAt: playing ? game.lastPlayedAt ?? fresh.lastPlayedAt : null,
+    lastPlayedAt: game.lastPlayedAt ?? fresh.lastPlayedAt,
     endless: fresh.endless,
     stores: fresh.stores,
     tags: {...fresh.tags, ...game.tags}.toList(),
-    notes: [
-      for (final line in lines)
-        if (!line.startsWith('Onde: ') && line != 'Jogo sem fim')
-          line.startsWith('Falta: ') ? line.substring(7) : line,
-    ].join('\n'),
+    notes: notes.isEmpty ? fresh.notes : notes,
   );
 }
 
@@ -82,18 +85,17 @@ DateTime _shuffledMoment(String id, DateTime moment) =>
 
 Game _parseGame(Map<String, dynamic> item, DateTime addedAt) {
   final owned = (item['platforms'] as List).cast<String>();
-  final status = GameStatus.fromName(item['status'] as String?);
   final base = Game(
     id: item['id'] as String,
     name: item['name'] as String,
-    status: status,
+    status: GameStatus.fromName(item['status'] as String?),
     addedAt: addedAt,
     platform: owned.length == 1 ? owned.first : null,
     platforms: owned,
     notes: item['notes'] as String? ?? '',
     stores: (item['stores'] as List? ?? const []).cast<String>(),
     endless: item['endless'] as bool? ?? false,
-    lastPlayedAt: status == GameStatus.jogando ? addedAt : null,
+    lastPlayedAt: item['recent'] == true ? addedAt : null,
   );
 
   final rawg = item['rawg'] as Map<String, dynamic>?;

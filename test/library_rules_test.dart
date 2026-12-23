@@ -16,7 +16,7 @@ void main() {
   test('parar de jogar conta como ter jogado hoje', () async {
     for (final status in [
       GameStatus.finalizado,
-      GameStatus.rejogar,
+      GameStatus.continuar,
       GameStatus.larguei,
     ]) {
       final library = await libraryWith([

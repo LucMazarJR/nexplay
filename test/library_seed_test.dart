@@ -132,7 +132,7 @@ void main() {
     );
 
     test(
-      '"Onde" sai das anotações e quem não terminou vai para Rejogar',
+      '"Onde" sai das anotações e quem não terminou vai para Continuar',
       () async {
         final game = await upgraded(
           old(
@@ -140,15 +140,26 @@ void main() {
             'Falta: o final bom\nOnde: Steam\nver o guia',
           ),
           {
-            'status': 'rejogar',
+            'status': 'continuar',
             'stores': ['Steam'],
           },
         );
-        expect(game.status, GameStatus.rejogar);
+        expect(game.status, GameStatus.continuar);
         expect(game.stores, ['Steam']);
         expect(game.notes, 'o final bom\nver o guia');
       },
     );
+
+    test('o que a pessoa acabou de jogar ganha a data de hoje', () async {
+      final game = await upgraded(old(GameStatus.novo, 'Onde: Steam'), {
+        'status': 'continuar',
+        'recent': true,
+        'notes': 'jogar a DLC',
+      });
+      expect(game.status, GameStatus.continuar);
+      expect(game.daysSincePlayed(), 0);
+      expect(game.notes, 'jogar a DLC');
+    });
 
     test('sem fim vira finalizado com a marca', () async {
       final game = await upgraded(
@@ -168,7 +179,7 @@ void main() {
       'não mexe no status que a pessoa mudou, nem roda duas vezes',
       () async {
         final item = {
-          'status': 'rejogar',
+          'status': 'continuar',
           'stores': ['Steam'],
         };
         final game = await upgraded(

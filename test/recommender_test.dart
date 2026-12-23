@@ -277,7 +277,7 @@ void main() {
       final games = [
         for (var i = 0; i < 60; i++) testGame('novo $i'),
         for (var i = 0; i < 60; i++)
-          testGame('volta $i', status: GameStatus.rejogar),
+          testGame('volta $i', status: GameStatus.continuar),
       ];
       final top = Recommender(library: games, now: _now)
           .rank(
@@ -285,10 +285,10 @@ void main() {
             GameTraits.ofGame,
             groupOf: (game) => game.status == GameStatus.novo
                 ? ('novos', 0.75)
-                : ('rejogar', 0.25),
+                : ('continuar', 0.25),
           )
           .take(20);
-      final again = top.where((g) => g.status == GameStatus.rejogar).length;
+      final again = top.where((g) => g.status == GameStatus.continuar).length;
       expect(again, inInclusiveRange(4, 6));
     });
   });

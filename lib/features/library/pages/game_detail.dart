@@ -374,8 +374,8 @@ class _GameDetailPageState extends State<GameDetailPage> {
             color: AppColors.textBody,
           ),
           decoration: InputDecoration(
-            hintText: game.status == GameStatus.rejogar
-                ? 'O que você quer fazer quando voltar?'
+            hintText: game.status == GameStatus.continuar
+                ? 'O que falta? O final, uma DLC…'
                 : 'Onde você parou, dicas, impressões…',
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,

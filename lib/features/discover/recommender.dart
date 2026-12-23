@@ -162,7 +162,7 @@ class Recommender {
       final weight = switch (game.status) {
         // Estar na fila ainda não diz se a pessoa gosta.
         GameStatus.novo => 0.0,
-        GameStatus.jogando || GameStatus.rejogar => 0.5,
+        GameStatus.jogando || GameStatus.continuar => 0.5,
         GameStatus.larguei => -0.7,
         GameStatus.finalizado => switch (game.rating) {
           null => 0.5,

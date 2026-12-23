@@ -4,7 +4,7 @@ import 'package:nexplay/features/library/models/game.dart';
 /// Os grupos de jogos da biblioteca que entram no baralho.
 enum DeckGroup {
   novos('Novos', 0.6),
-  rejogar('Rejogar', 0.25),
+  continuar('Continuar', 0.25),
   semFim('Sem fim', 0.15);
 
   const DeckGroup(this.label, this.share);
@@ -19,7 +19,7 @@ enum DeckGroup {
   /// largado.
   static DeckGroup? of(Game game) => switch (game.status) {
     GameStatus.novo => novos,
-    GameStatus.rejogar => rejogar,
+    GameStatus.continuar => continuar,
     GameStatus.finalizado => game.endless ? semFim : null,
     GameStatus.jogando || GameStatus.larguei => null,
   };
@@ -52,7 +52,7 @@ class DiscoverFilter {
 
   static const allGroups = {
     DeckGroup.novos,
-    DeckGroup.rejogar,
+    DeckGroup.continuar,
     DeckGroup.semFim,
   };
 

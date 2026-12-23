@@ -206,8 +206,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   String _whyInQueue(Game game) {
     final group = DeckGroup.of(game);
     final note = game.notes.trim().split('\n').first;
-    if (group == DeckGroup.rejogar && note.isNotEmpty) return 'Falta: $note';
-    if (group == DeckGroup.rejogar || group == DeckGroup.semFim) {
+    if (group == DeckGroup.continuar && note.isNotEmpty) return 'Falta: $note';
+    if (group == DeckGroup.continuar || group == DeckGroup.semFim) {
       final label = group!.label;
       final days = game.daysSincePlayed();
       if (days == null) return '$label, sem registro de quando você jogou';
@@ -657,7 +657,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   String _emptyQueueMessage(LibraryController library) {
     if (_filter.labels.isEmpty) {
-      return 'Jogos em Novo, em Rejogar e os sem fim aparecem aqui para você decidir o que jogar.';
+      return 'Jogos em Novo, em Continuar e os sem fim aparecem aqui para você decidir o que jogar.';
     }
     final undated = _filter.countUndated(library.games);
     if (undated > 0) {

@@ -9,7 +9,7 @@ enum GameStatus {
   jogando('Jogando', AppColors.statusJogando),
 
   /// Já jogou e pretende voltar. O que falta fazer vai nas anotações.
-  rejogar('Rejogar', AppColors.statusRejogar),
+  continuar('Continuar', AppColors.statusContinuar),
   finalizado('Finalizado', AppColors.statusFinalizado),
 
   /// Desistiu: some do Descobrir e ensina o que não recomendar.

@@ -46,7 +46,7 @@ class _UpNextTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = game.status == GameStatus.rejogar ? game.notes.trim() : '';
+    final note = game.status == GameStatus.continuar ? game.notes.trim() : '';
     return Row(
       children: [
         Expanded(
