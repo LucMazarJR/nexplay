@@ -74,11 +74,11 @@ do git, porque é a lista pessoal de quem usa.
 
 ## Visual
 
-A ideia é uma estante: o fundo é neutro e a cor vem das capas. Para uma tela nova combinar com as
-outras:
+As cores e fontes vêm do design original (tema escuro, destaque roxo). Para uma tela nova combinar
+com as outras, sem ficar carregada:
 
-- Superfícies lisas, sem borda, sombra ou gradiente, com cantos de 6 a 10.
-- O laranja (`AppColors.accent`) fica para a ação principal e o item selecionado.
+- Superfícies lisas, sem sombra ou gradiente, com cantos de 12 a 16. Borda só nos campos de texto.
+- O roxo (`AppColors.accent`) fica para a ação principal e o item selecionado.
 - Para alternar entre listas, use `TextTabs` em vez de uma fileira de botões.
 - Cores e estilos de texto saem de `AppColors` e `AppText`, nunca escritos direto na tela.
 

@@ -67,20 +67,20 @@ flutter:
     - assets/seed/
 
   fonts:
-    - family: Barlow
+    - family: DM Sans
       fonts:
-        - asset: assets/fonts/Barlow-Regular.ttf
-        - asset: assets/fonts/Barlow-Medium.ttf
+        - asset: assets/fonts/DMSans-Regular.ttf
+        - asset: assets/fonts/DMSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Barlow-SemiBold.ttf
+        - asset: assets/fonts/DMSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Barlow-Bold.ttf
+        - asset: assets/fonts/DMSans-Bold.ttf
           weight: 700
-    - family: Barlow Condensed
+    - family: Bricolage Grotesque
       fonts:
-        - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
+        - asset: assets/fonts/BricolageGrotesque-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/BarlowCondensed-Bold.ttf
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
           weight: 700
 
   # To add assets to your application, add an assets section, like this:

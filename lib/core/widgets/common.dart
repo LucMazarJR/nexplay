@@ -125,7 +125,7 @@ class TagPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(height / 2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
