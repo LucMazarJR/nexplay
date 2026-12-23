@@ -183,10 +183,17 @@ class RawgClient {
         slugs('platforms', inner: 'platform'),
       ),
       tags: tags,
-      imageUrl: json['background_image'] as String?,
+      imageUrl: _smallCover(json['background_image']),
       playtime: (json['playtime'] as num?)?.toInt(),
       rating: (json['rating'] as num?)?.toDouble(),
     );
+  }
+
+  /// O RAWG manda a imagem em tamanho cheio; pede a versão de 640 px.
+  /// Uma URL já reduzida não tem esse trecho, então fica como está.
+  static String? _smallCover(Object? url) {
+    if (url is! String || url.isEmpty) return null;
+    return url.replaceFirst('/media/games/', '/media/resize/640/-/games/');
   }
 }
 
