@@ -507,6 +507,7 @@ class _CoverPicker extends StatelessWidget {
     return Semantics(
       button: true,
       label: hasCover ? 'Trocar capa do jogo' : 'Escolher capa do jogo',
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,

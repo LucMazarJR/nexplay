@@ -23,6 +23,7 @@ class CatalogCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: inLibrary ? '${game.name}, na biblioteca' : game.name,
+      onTap: () => showCatalogPreview(context, game),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => showCatalogPreview(context, game),

@@ -65,9 +65,29 @@ void main() {
   });
 
   testWidgets('busca na biblioteca ignora acento', (tester) async {
-    await pumpApp(tester, games: [testGame('A Lenda do Herói')]);
+    await pumpApp(
+      tester,
+      games: [testGame('A Lenda do Herói'), testGame('Hades')],
+    );
     await tester.enterText(find.byType(TextField).first, 'heroi');
     await tester.pumpAndSettle();
-    expect(find.text('Nada por aqui'), findsNothing);
+    expect(find.text('A Lenda do Herói'), findsOneWidget);
+    expect(find.text('Hades'), findsNothing);
+  });
+
+  testWidgets('leitor de tela consegue trocar de aba', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(
+      tester,
+      games: [
+        testGame('Hades'),
+        testGame('Celeste', status: GameStatus.finalizado),
+      ],
+    );
+    tester.semantics.tap(find.semantics.byLabel('Finalizado, 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Celeste'), findsOneWidget);
+    expect(find.text('Hades'), findsNothing);
+    semantics.dispose();
   });
 }

@@ -488,6 +488,7 @@ class _CriterionChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Remover filtro ${criterion.label} ${criterion.display}',
+      onTap: onRemove,
       excludeSemantics: true,
       child: Material(
         color: AppColors.surfaceHigh,

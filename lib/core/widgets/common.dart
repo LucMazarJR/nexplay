@@ -63,6 +63,7 @@ class TextTabs<T> extends StatelessWidget {
       button: true,
       selected: selected,
       label: count == null ? label : '$label, $count',
+      onTap: () => onChanged(option),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => onChanged(option),
