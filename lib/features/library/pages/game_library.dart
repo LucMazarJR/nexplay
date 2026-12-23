@@ -5,6 +5,7 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/library/data/library_view_store.dart';
+import 'package:nexplay/features/backup/backup_flow.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
 import 'package:nexplay/features/library/pages/game_detail.dart';
@@ -319,6 +320,13 @@ class _GameLibraryState extends State<GameLibrary> {
                       ),
                     ],
                   ),
+                ),
+                RoundIconButton(
+                  icon: Icons.save_outlined,
+                  tooltip: 'Backup',
+                  onPressed: () => openBackup(context),
+                  background: Colors.transparent,
+                  iconSize: 24,
                 ),
                 RoundIconButton(
                   icon: Icons.sort_rounded,

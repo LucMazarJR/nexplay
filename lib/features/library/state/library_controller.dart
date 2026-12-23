@@ -138,6 +138,14 @@ class LibraryController extends ChangeNotifier {
     await update(game.copyWith(notes: notes));
   }
 
+  /// Troca tudo de uma vez, ao restaurar um backup.
+  Future<void> replaceAll(List<Game> games, List<SwipeSignal> signals) async {
+    _games = [...games];
+    _signals = [...signals];
+    await _persist();
+    await _store.saveSignals(_signals);
+  }
+
   Future<void> recordSignal(SwipeSignal signal) async {
     _signals = [..._signals, signal];
     // Guarda só os últimos 500 gestos para não crescer sem limite.
