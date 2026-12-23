@@ -195,7 +195,7 @@ class Game {
       DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 }
 
-/// Registro de um gesto no Descobrir, guardado para melhorar recomendações depois.
+/// Registro de um gesto no Descobrir. O recomendador aprende com eles.
 @immutable
 class SwipeSignal {
   const SwipeSignal({
@@ -205,6 +205,8 @@ class SwipeSignal {
     required this.at,
     this.gameId,
     this.rawgId,
+    this.genre,
+    this.tags = const [],
   });
 
   final String gameName;
@@ -216,6 +218,10 @@ class SwipeSignal {
   final String? gameId;
   final int? rawgId;
 
+  /// Guardados aqui porque um jogo sugerido e pulado não fica na biblioteca.
+  final String? genre;
+  final List<String> tags;
+
   Map<String, dynamic> toJson() => {
     'gameName': gameName,
     'liked': liked,
@@ -223,6 +229,8 @@ class SwipeSignal {
     'at': at.toIso8601String(),
     'gameId': gameId,
     'rawgId': rawgId,
+    'genre': genre,
+    'tags': tags,
   };
 
   factory SwipeSignal.fromJson(Map<String, dynamic> json) => SwipeSignal(
@@ -232,5 +240,7 @@ class SwipeSignal {
     at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.now(),
     gameId: json['gameId'] as String?,
     rawgId: (json['rawgId'] as num?)?.toInt(),
+    genre: json['genre'] as String?,
+    tags: Game._stringList(json['tags']),
   );
 }
