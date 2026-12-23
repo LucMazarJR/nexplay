@@ -42,7 +42,11 @@ class _GameDetailPageState extends State<GameDetailPage> {
     // Salva o que faltou das anotações antes de sair da tela.
     if (_notesTimer?.isActive ?? false) {
       _notesTimer!.cancel();
-      _library?.setNotes(widget.gameId, _notesController.text);
+      final library = _library;
+      final id = widget.gameId;
+      final text = _notesController.text;
+      // Depois do frame: avisar as outras telas durante o dispose dá erro.
+      Future.microtask(() => library?.setNotes(id, text));
     }
     _notesController.dispose();
     super.dispose();
@@ -57,8 +61,16 @@ class _GameDetailPageState extends State<GameDetailPage> {
   }
 
   Future<void> _edit(Game game) async {
+    // Salva a anotação pendente antes, senão o formulário usaria a antiga.
+    if (_notesTimer?.isActive ?? false) {
+      _notesTimer!.cancel();
+      unawaited(_library!.setNotes(game.id, _notesController.text));
+    }
+    final current = _library!.byId(game.id) ?? game;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => AddGameManualPage(editing: game)),
+      MaterialPageRoute<void>(
+        builder: (_) => AddGameManualPage(editing: current),
+      ),
     );
   }
 
