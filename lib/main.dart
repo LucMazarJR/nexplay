@@ -1,12 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
+import 'package:nexplay/features/catalog/data/response_cache.dart';
 import 'package:nexplay/features/home/home_shell.dart';
 import 'package:nexplay/features/library/data/game_store.dart';
 import 'package:nexplay/features/library/data/library_seed.dart';
 import 'package:nexplay/features/library/data/library_view_store.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
@@ -22,10 +27,14 @@ Future<void> main() async {
   final library = LibraryController(store);
   await library.load();
 
+  final cacheFolder = await getApplicationCacheDirectory();
+
   runApp(
     MyApp(
       library: library,
-      catalog: RawgClient.fromEnvironment(),
+      catalog: RawgClient.fromEnvironment(
+        cache: ResponseCache(Directory(p.join(cacheFolder.path, 'rawg'))),
+      ),
       libraryView: LibraryViewStore(prefs),
     ),
   );

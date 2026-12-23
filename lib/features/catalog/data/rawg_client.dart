@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_mappings.dart';
+import 'package:nexplay/features/catalog/data/response_cache.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 
@@ -28,16 +29,23 @@ class RawgClient {
   RawgClient({
     required this.apiKey,
     http.Client? httpClient,
+    this.cache,
     this.now = DateTime.now,
   }) : _httpOverride = httpClient;
 
-  factory RawgClient.fromEnvironment() =>
-      RawgClient(apiKey: const String.fromEnvironment('RAWG_API_KEY'));
+  factory RawgClient.fromEnvironment({ResponseCache? cache}) => RawgClient(
+    apiKey: const String.fromEnvironment('RAWG_API_KEY'),
+    cache: cache,
+  );
 
   final String apiKey;
 
   /// Data atual, usada nos filtros por época. Os testes passam uma data fixa.
   final DateTime Function() now;
+
+  /// O plano grátis do RAWG tem um limite de pedidos por mês, então as
+  /// respostas ficam guardadas por alguns dias.
+  final ResponseCache? cache;
 
   final http.Client? _httpOverride;
 
@@ -46,6 +54,12 @@ class RawgClient {
 
   static const _host = 'api.rawg.io';
   static const _timeout = Duration(seconds: 15);
+
+  // Por quanto tempo cada tipo de resposta vale. A lista de populares muda
+  // devagar, e os detalhes de um jogo quase nunca.
+  static const _keepLists = Duration(days: 3);
+  static const _keepSearches = Duration(days: 7);
+  static const _keepDetails = Duration(days: 30);
 
   bool get isConfigured => apiKey.trim().isNotEmpty;
 
@@ -57,12 +71,17 @@ class RawgClient {
   }) async {
     final text = query.trim();
     if (text.isEmpty) return [];
-    final json = await _get('/api/games', {
-      'search': text,
-      'search_precise': 'true',
-      'page_size': '$pageSize',
-      ..._filterParams(filters),
-    });
+    final json = await _get(
+      '/api/games',
+      {
+        'search': text,
+        'search_precise': 'true',
+        'page_size': '$pageSize',
+        ..._filterParams(filters),
+      },
+      keep: _keepSearches,
+      period: filters.period,
+    );
     return _parseList(json);
   }
 
@@ -75,12 +94,17 @@ class RawgClient {
     int page = 1,
     int pageSize = 30,
   }) async {
-    final json = await _get('/api/games', {
-      'ordering': '-added',
-      'page_size': '$pageSize',
-      'page': '$page',
-      ..._filterParams(filters),
-    });
+    final json = await _get(
+      '/api/games',
+      {
+        'ordering': '-added',
+        'page_size': '$pageSize',
+        'page': '$page',
+        ..._filterParams(filters),
+      },
+      keep: _keepLists,
+      period: filters.period,
+    );
     return (
       games: _parseList(json).where((g) => g.imageUrl != null).toList(),
       hasMore: json['next'] != null,
@@ -121,13 +145,17 @@ class RawgClient {
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       if (onlyWellRated) 'metacritic': '70,100',
     };
-    final json = await _get('/api/games', params);
+    final json = await _get('/api/games', params, keep: _keepLists);
     return _parseList(json);
   }
 
   /// Completa o jogo com descrição e desenvolvedora.
   Future<CatalogGame> details(CatalogGame game) async {
-    final json = await _get('/api/games/${game.id}', const {});
+    final json = await _get(
+      '/api/games/${game.id}',
+      const {},
+      keep: _keepDetails,
+    );
     final developers = (json['developers'] as List?) ?? const [];
     final developer = developers.isEmpty
         ? null
@@ -143,18 +171,58 @@ class RawgClient {
 
   void dispose() => _httpOverride?.close();
 
+  /// Pega a resposta do cache, se ela ainda vale, ou da internet.
   Future<Map<String, dynamic>> _get(
     String path,
-    Map<String, String> params,
-  ) async {
+    Map<String, String> params, {
+    required Duration keep,
+    ReleasePeriod? period,
+  }) async {
     if (!isConfigured) {
       throw const RawgException(
         'Busca online desativada: falta a chave da API do RAWG.',
       );
     }
-    final uri = Uri.https(_host, path, {...params, 'key': apiKey});
+    // O intervalo de datas anda todo dia; o nome da época, não.
+    final key = '$path ${{...params, 'dates': ?period?.name}}';
+    final saved = await cache?.read(key);
+    if (saved != null && now().difference(saved.savedAt) < keep) {
+      return _decode(saved.body);
+    }
+    try {
+      final body = await _fetch(
+        Uri.https(_host, path, {...params, 'key': apiKey}),
+      );
+      final json = _decode(body);
+      await cache?.write(key, body);
+      return json;
+    } on RawgException {
+      // Sem internet ou sem cota, a resposta vencida é melhor que nada.
+      if (saved == null) rethrow;
+      return _decode(saved.body);
+    }
+  }
+
+  static Map<String, dynamic> _decode(String body) {
+    try {
+      return jsonDecode(body) as Map<String, dynamic>;
+    } on FormatException {
+      throw const RawgException('Resposta inesperada do RAWG.');
+    }
+  }
+
+  Future<String> _fetch(Uri uri) async {
     try {
       final response = await _http.get(uri).timeout(_timeout);
+      // Ao passar da cota do mês, o RAWG responde 401, como se a chave
+      // estivesse errada. Só o texto diz que é o limite.
+      if (response.statusCode == 429 ||
+          (response.statusCode == 401 && response.body.contains('limit'))) {
+        throw const RawgException(
+          'O limite de consultas do RAWG acabou por agora. O que já foi '
+          'carregado continua aparecendo.',
+        );
+      }
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw const RawgException(
           'A chave da API do RAWG foi recusada. Confira se ela está certa.',
@@ -168,8 +236,7 @@ class RawgClient {
           'O RAWG respondeu com erro (${response.statusCode}). Tente de novo.',
         );
       }
-      return jsonDecode(utf8.decode(response.bodyBytes))
-          as Map<String, dynamic>;
+      return utf8.decode(response.bodyBytes);
     } on TimeoutException {
       throw const RawgException(
         'O RAWG demorou demais para responder. Tente de novo.',
