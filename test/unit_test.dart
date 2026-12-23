@@ -205,7 +205,7 @@ void main() {
       expect(game.year, 2017);
       expect(game.genre, 'Plataforma');
       expect(game.platforms, ['PC', 'Switch']);
-      expect(game.tags, ['Indie', 'Atmosférico', 'Difícil', 'Metroidvania']);
+      expect(game.tags, ['Metroidvania', 'Difícil', 'Atmosférico', 'Indie']);
       expect(game.meta, '2017 · Plataforma');
 
       final asGame = game.toGame(status: GameStatus.novo);

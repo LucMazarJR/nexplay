@@ -39,8 +39,14 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
-  int countByStatus(GameStatus status) =>
-      _games.where((g) => g.status == status).length;
+  /// O que está sendo jogado agora.
+  List<Game> get playing =>
+      _games.where((g) => g.status == GameStatus.jogando).toList();
+
+  /// A lista de Próximos, na ordem em que os jogos entraram.
+  List<Game> get upNext =>
+      _games.where((g) => g.upNextAt != null).toList()
+        ..sort((a, b) => a.upNextAt!.compareTo(b.upNextAt!));
 
   /// Tags mais usadas na biblioteca que não estão entre as sugeridas.
   List<String> popularTags({int limit = 4}) {
@@ -58,21 +64,31 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> add(Game game) async {
-    _games = [game, ..._games];
+    _games = [_afterStatusChange(GameStatus.novo, game), ..._games];
     await _persist();
   }
 
   Future<void> update(Game game) async {
-    // Passar para Jogando conta como ter jogado hoje, venha a mudança do
-    // detalhe, do formulário ou do Descobrir.
-    final started =
-        game.status == GameStatus.jogando &&
-        byId(game.id)?.status != GameStatus.jogando;
-    final updated = started
-        ? game.copyWith(lastPlayedAt: DateTime.now())
-        : game;
+    final updated = _afterStatusChange(byId(game.id)?.status, game);
     _games = [for (final g in _games) g.id == game.id ? updated : g];
     await _persist();
+  }
+
+  /// O que muda junto com o status, venha a mudança do detalhe, do formulário
+  /// ou do Descobrir.
+  Game _afterStatusChange(GameStatus? before, Game game) {
+    if (game.status == before) return game;
+    // Começar conta como ter jogado hoje. Parar também: até agora era ele que
+    // a pessoa jogava. Voltar para Novo é só desfazer um engano.
+    final played =
+        game.status == GameStatus.jogando ||
+        (before == GameStatus.jogando && game.status != GameStatus.novo);
+    final now = DateTime.now();
+    return game.copyWith(
+      statusAt: now,
+      lastPlayedAt: played ? now : null,
+      leaveUpNext: true,
+    );
   }
 
   Future<void> remove(String id) async {
@@ -93,12 +109,20 @@ class LibraryController extends ChangeNotifier {
     await update(game.copyWith(lastPlayedAt: DateTime.now()));
   }
 
-  /// "Jogar agora": vai para Jogando (se já não estiver) e marca o dia.
-  Future<void> playNow(String id) async {
+  Future<void> setEndless(String id, bool endless) async {
     final game = byId(id);
-    if (game == null) return;
+    if (game == null || game.endless == endless) return;
+    await update(game.copyWith(endless: endless));
+  }
+
+  /// Põe na lista de Próximos (no fim) ou tira dela.
+  Future<void> setUpNext(String id, bool upNext) async {
+    final game = byId(id);
+    if (game == null || (game.upNextAt != null) == upNext) return;
     await update(
-      game.copyWith(status: GameStatus.jogando, lastPlayedAt: DateTime.now()),
+      upNext
+          ? game.copyWith(upNextAt: DateTime.now())
+          : game.copyWith(leaveUpNext: true),
     );
   }
 

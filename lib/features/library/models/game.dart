@@ -1,10 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
+import 'package:nexplay/features/library/models/game_options.dart';
 
 enum GameStatus {
   novo('Novo', AppColors.statusNovo),
+
+  /// O que a pessoa está jogando agora. Em geral é um só.
   jogando('Jogando', AppColors.statusJogando),
-  finalizado('Finalizado', AppColors.statusFinalizado);
+
+  /// Já jogou e pretende voltar. O que falta fazer vai nas anotações.
+  rejogar('Rejogar', AppColors.statusRejogar),
+  finalizado('Finalizado', AppColors.statusFinalizado),
+
+  /// Desistiu: some do Descobrir e ensina o que não recomendar.
+  larguei('Larguei', AppColors.statusLarguei);
 
   const GameStatus(this.label, this.color);
 
@@ -42,6 +51,11 @@ class Game {
     this.rawgId,
     this.playtimeHours,
     this.lastPlayedAt,
+    this.stores = const [],
+    this.endless = false,
+    this.upNextAt,
+    this.franchise,
+    this.statusAt,
   });
 
   final String id;
@@ -82,6 +96,34 @@ class Game {
   /// Última vez que a pessoa jogou. Nulo quando ela nunca registrou.
   final DateTime? lastPlayedAt;
 
+  /// Onde a pessoa tem o jogo, ou onde consegue ("Steam", "Pirata"...).
+  final List<String> stores;
+
+  /// Jogo sem final (Minecraft, The Sims). Fica em Finalizado, mas dá para
+  /// voltar a ele sempre.
+  final bool endless;
+
+  /// Quando entrou na lista de Próximos. Nulo se não está nela.
+  final DateTime? upNextAt;
+
+  /// Série escrita pela pessoa. Nulo: o app descobre pelo nome.
+  final String? franchise;
+
+  /// Quando o status mudou pela última vez.
+  final DateTime? statusAt;
+
+  /// A última novidade: entrou na biblioteca, mudou de status ou foi jogado.
+  DateTime get latestAt => [
+    addedAt,
+    ?statusAt,
+    ?lastPlayedAt,
+  ].reduce((a, b) => b.isAfter(a) ? b : a);
+
+  bool get owned => stores.any(GameOptions.ownedStores.contains);
+
+  String get statusLabel =>
+      status == GameStatus.finalizado && endless ? 'Sem fim' : status.label;
+
   bool get hasRating => status == GameStatus.finalizado && rating != null;
 
   /// Plataforma para exibir: a escolhida ou, se só existir uma, essa.
@@ -104,6 +146,7 @@ class Game {
   String get meta => [genre, displayPlatform].whereType<String>().join(' · ');
 
   Game copyWith({
+    DateTime? addedAt,
     String? name,
     GameStatus? status,
     String? genre,
@@ -119,12 +162,17 @@ class Game {
     String? coverPath,
     int? playtimeHours,
     DateTime? lastPlayedAt,
+    List<String>? stores,
+    bool? endless,
+    DateTime? upNextAt,
+    bool leaveUpNext = false,
+    DateTime? statusAt,
   }) {
     return Game(
       id: id,
       name: name ?? this.name,
       status: status ?? this.status,
-      addedAt: addedAt,
+      addedAt: addedAt ?? this.addedAt,
       genre: genre ?? this.genre,
       platform: platform ?? this.platform,
       platforms: platforms ?? this.platforms,
@@ -139,6 +187,11 @@ class Game {
       rawgId: rawgId,
       playtimeHours: playtimeHours ?? this.playtimeHours,
       lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+      stores: stores ?? this.stores,
+      endless: endless ?? this.endless,
+      upNextAt: leaveUpNext ? null : upNextAt ?? this.upNextAt,
+      franchise: franchise,
+      statusAt: statusAt ?? this.statusAt,
     );
   }
 
@@ -161,6 +214,11 @@ class Game {
     'rawgId': rawgId,
     'playtimeHours': playtimeHours,
     'lastPlayedAt': lastPlayedAt?.toIso8601String(),
+    'stores': stores,
+    'endless': endless,
+    'upNextAt': upNextAt?.toIso8601String(),
+    'franchise': franchise,
+    'statusAt': statusAt?.toIso8601String(),
   };
 
   factory Game.fromJson(Map<String, dynamic> json) {
@@ -184,6 +242,11 @@ class Game {
       rawgId: (json['rawgId'] as num?)?.toInt(),
       playtimeHours: (json['playtimeHours'] as num?)?.toInt(),
       lastPlayedAt: DateTime.tryParse(json['lastPlayedAt'] as String? ?? ''),
+      stores: _stringList(json['stores']),
+      endless: json['endless'] as bool? ?? false,
+      upNextAt: DateTime.tryParse(json['upNextAt'] as String? ?? ''),
+      franchise: json['franchise'] as String?,
+      statusAt: DateTime.tryParse(json['statusAt'] as String? ?? ''),
     );
   }
 

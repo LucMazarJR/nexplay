@@ -22,6 +22,16 @@ class ActiveFilters extends StatelessWidget {
       child: Row(
         spacing: 8,
         children: [
+          if (filter.owned case final owned?)
+            _chip(owned ? 'Já tenho' : 'Não tenho', filter.withOwned(null)),
+          if (filter.fromRawg case final fromRawg?)
+            _chip(
+              fromRawg ? 'Da RAWG' : 'Só locais',
+              filter.withFromRawg(null),
+            ),
+          if (filter.endless) _chip('Sem fim', filter.withEndless(false)),
+          for (final store in filter.stores)
+            _chip(store, filter.toggleStore(store)),
           for (final platform in filter.platforms)
             _chip(platform, filter.togglePlatform(platform)),
           for (final genre in filter.genres)

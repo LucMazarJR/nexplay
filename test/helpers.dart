@@ -15,6 +15,10 @@ Game testGame(
   int? rating,
   int? playtimeHours,
   DateTime? addedAt,
+  List<String> stores = const [],
+  bool endless = false,
+  int? releaseYear,
+  int? rawgId,
 }) {
   return Game(
     id: name.toLowerCase().replaceAll(' ', '-'),
@@ -26,7 +30,24 @@ Game testGame(
     tags: tags,
     rating: rating,
     playtimeHours: playtimeHours,
+    stores: stores,
+    endless: endless,
+    releaseYear: releaseYear,
+    rawgId: rawgId,
   );
+}
+
+/// Abre os grupos da folha de filtros, que começam fechados.
+Future<void> openFilterGroups(WidgetTester tester) async {
+  final closed = find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.byIcon(Icons.expand_more_rounded),
+  );
+  for (var i = 0; i < 6 && closed.evaluate().isNotEmpty; i++) {
+    await tester.ensureVisible(closed.first);
+    await tester.tap(closed.first);
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Monta o app com uma biblioteca em memória, em tamanho de celular.

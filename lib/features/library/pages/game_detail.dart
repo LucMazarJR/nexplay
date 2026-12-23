@@ -8,8 +8,11 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/pages/add_game_manual_page.dart';
+import 'package:nexplay/features/discover/discover_filter.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:nexplay/features/library/widgets/endless_switch.dart';
 import 'package:nexplay/features/library/widgets/status_selector.dart';
 
 class GameDetailPage extends StatefulWidget {
@@ -58,6 +61,15 @@ class _GameDetailPageState extends State<GameDetailPage> {
       const Duration(milliseconds: 600),
       () => _library?.setNotes(widget.gameId, text),
     );
+  }
+
+  Future<void> _changeStatus(Game game, GameStatus status) async {
+    if (status == game.status) return;
+    final starting = status == GameStatus.jogando;
+    if (starting && !await settleCurrentGame(context, startingId: game.id)) {
+      return;
+    }
+    await _library!.setStatus(game.id, status);
   }
 
   Future<void> _edit(Game game) async {
@@ -240,8 +252,32 @@ class _GameDetailPageState extends State<GameDetailPage> {
         const SizedBox(height: 10),
         StatusSelector(
           value: game.status,
-          onChanged: (status) => library.setStatus(game.id, status),
+          onChanged: (status) => _changeStatus(game, status),
         ),
+        if (isDone) ...[
+          const SizedBox(height: 8),
+          EndlessSwitch(
+            value: game.endless,
+            onChanged: (value) => library.setEndless(game.id, value),
+          ),
+        ],
+        if (DeckGroup.of(game) != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () =>
+                  library.setUpNext(game.id, game.upNextAt == null),
+              icon: Icon(
+                game.upNextAt == null
+                    ? Icons.playlist_add_rounded
+                    : Icons.playlist_remove_rounded,
+                size: 22,
+              ),
+              label: Text(
+                game.upNextAt == null ? 'Pôr em Próximos' : 'Tirar de Próximos',
+              ),
+            ),
+          ),
         if (!isDone) ...[
           const SizedBox(height: 10),
           const Row(
@@ -274,6 +310,12 @@ class _GameDetailPageState extends State<GameDetailPage> {
           game.displayPlatform ?? game.platforms.join(', '),
         ),
         _InfoRow('Gênero', game.genre ?? ''),
+        _InfoRow(
+          'Onde',
+          game.stores.isEmpty || game.owned
+              ? game.stores.join(', ')
+              : '${game.stores.join(', ')} (ainda não tenho)',
+        ),
         _InfoRow('Adicionado', formatShortDate(game.addedAt)),
         // Na fila e sem registro, a linha não teria o que dizer.
         if (game.status != GameStatus.novo || game.lastPlayedAt != null)
@@ -332,7 +374,9 @@ class _GameDetailPageState extends State<GameDetailPage> {
             color: AppColors.textBody,
           ),
           decoration: InputDecoration(
-            hintText: 'Onde você parou, dicas, impressões…',
+            hintText: game.status == GameStatus.rejogar
+                ? 'O que você quer fazer quando voltar?'
+                : 'Onde você parou, dicas, impressões…',
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,

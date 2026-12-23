@@ -62,6 +62,41 @@ void main() {
       expect(namesFor(semGenero.toggleGenre('Ação')), ['Hades', 'Balatro']);
     });
 
+    test('por onde está, se já tem, origem dos dados e sem fim', () {
+      final minecraft = testGame(
+        'Minecraft',
+        stores: ['Pirata'],
+        status: GameStatus.finalizado,
+        endless: true,
+      );
+      final portal = testGame(
+        'Portal',
+        stores: ['Steam', 'PlayStation'],
+        rawgId: 4200,
+      );
+      final uncharted = testGame('Uncharted', stores: ['PlayStation']);
+      List<String> names(LibraryFilter filter) => [
+        for (final game in [minecraft, portal, uncharted])
+          if (filter.matches(game)) game.name,
+      ];
+
+      const none = LibraryFilter();
+      expect(names(none.withOwned(true)), ['Portal']);
+      expect(names(none.withOwned(false)), ['Minecraft', 'Uncharted']);
+      expect(names(none.withFromRawg(true)), ['Portal']);
+      expect(names(none.withFromRawg(false)), ['Minecraft', 'Uncharted']);
+      expect(names(none.withEndless(true)), ['Minecraft']);
+      expect(names(none.toggleStore('PlayStation')), ['Portal', 'Uncharted']);
+      expect(names(none.toggleStore('PlayStation').withOwned(false)), [
+        'Uncharted',
+      ]);
+      expect(none.withOwned(true).withOwned(null).isEmpty, isTrue);
+
+      final options = LibraryFilterOptions.from([minecraft, portal, uncharted]);
+      expect(options.stores, {'PlayStation': 2, 'Pirata': 1, 'Steam': 1});
+      expect(options.endless, 1);
+    });
+
     test('opções vêm da biblioteca, das mais usadas para as menos', () {
       final options = LibraryFilterOptions.from(games);
       expect(options.platforms, {'PC': 2, 'Switch': 1, 'Xbox': 1});
@@ -88,21 +123,31 @@ void main() {
         platforms: {'PC'},
         genres: {null, 'RPG'},
         tags: {'Indie'},
+        stores: {'Steam'},
+        owned: false,
+        fromRawg: true,
+        endless: true,
       );
       final json = jsonDecode(jsonEncode(filter)) as Map<String, dynamic>;
       final restored = LibraryFilter.fromJson(json);
       expect(restored.platforms, filter.platforms);
       expect(restored.genres, filter.genres);
       expect(restored.tags, filter.tags);
+      expect(restored.stores, filter.stores);
+      expect(restored.owned, isFalse);
+      expect(restored.fromRawg, isTrue);
+      expect(restored.endless, isTrue);
 
       final broken = LibraryFilter.fromJson({
         'platforms': 'PC',
         'genres': [3],
         'tags': [null, 'Indie'],
+        'owned': 'sim',
       });
       expect(broken.platforms, isEmpty);
       expect(broken.genres, isEmpty);
       expect(broken.tags, {'Indie'});
+      expect(broken.owned, isNull);
     });
   });
 
@@ -123,6 +168,7 @@ void main() {
     Future<void> openFilters(WidgetTester tester) async {
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
+      await openFilterGroups(tester);
     }
 
     /// Opção da folha, pelo texto lido em voz alta ("PC, 2 jogos").
@@ -175,7 +221,7 @@ void main() {
       await tapOption(tester, 'Sem gênero, 1 jogo');
       expect(find.text('Ver 1 jogo'), findsOneWidget);
 
-      await tester.tap(find.text('Limpar tudo'));
+      await tester.tap(find.widgetWithText(TextButton, 'Limpar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ver 4 jogos'));
       await tester.pumpAndSettle();
@@ -291,8 +337,8 @@ void main() {
       expect(option('Tag 29, 2 jogos'), findsOneWidget);
       expect(option('Tag 28, 1 jogo'), findsNothing);
 
-      await tester.ensureVisible(find.text('Ver todas (20)'));
-      await tester.tap(find.text('Ver todas (20)'));
+      await tester.ensureVisible(find.text('Ver mais 8'));
+      await tester.tap(find.text('Ver mais 8'));
       await tester.pumpAndSettle();
       expect(option('Tag 28, 1 jogo'), findsOneWidget);
     });
@@ -314,7 +360,10 @@ void main() {
       await tapOption(tester, 'PC, 2 jogos');
       await tapOption(tester, 'Sem gênero, 2 jogos');
       await tapOption(tester, '${'Uma tag bem comprida ' * 3}, 1 jogo');
-      expect(find.text('Limpar tudo').hitTestable(), findsOneWidget);
+      expect(
+        find.widgetWithText(TextButton, 'Limpar').hitTestable(),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Nenhum jogo'));
       await tester.pumpAndSettle();
       expect(find.text('Limpar filtros'), findsOneWidget);
@@ -390,6 +439,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Filtrar'));
       await tester.pumpAndSettle();
+      await openFilterGroups(tester);
       await tester.tap(find.bySemanticsLabel('PC, 2 jogos'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ver 2 jogos'));
@@ -424,6 +474,10 @@ void main() {
         'platforms': <Object>[],
         'genres': ['Ação'],
         'tags': <Object>[],
+        'stores': <Object>[],
+        'owned': null,
+        'fromRawg': null,
+        'endless': false,
       });
     });
 

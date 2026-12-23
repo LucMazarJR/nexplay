@@ -97,7 +97,7 @@ class _GameLibraryState extends State<GameLibrary> {
   void _sortGames(List<Game> list) {
     switch (_sort) {
       case LibrarySort.recentes:
-        list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+        list.sort((a, b) => b.latestAt.compareTo(a.latestAt));
       case LibrarySort.nome:
         list.sort(
           (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),

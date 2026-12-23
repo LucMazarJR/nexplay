@@ -39,7 +39,9 @@ abstract final class AppColors {
   // Status dos jogos
   static const Color statusNovo = Color(0xFF7FB2FF);
   static const Color statusJogando = Color(0xFFFFB547);
+  static const Color statusRejogar = accentSoft;
   static const Color statusFinalizado = Color(0xFF6BD69C);
+  static const Color statusLarguei = textFaint;
 
   static const Color danger = Color(0xFFFF8A80);
 }

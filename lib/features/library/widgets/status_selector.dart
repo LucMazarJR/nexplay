@@ -3,7 +3,7 @@ import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/library/models/game.dart';
 
-/// Controle segmentado Novo / Jogando / Finalizado.
+/// Escolha do status, em duas linhas para os nomes caberem inteiros.
 class StatusSelector extends StatelessWidget {
   const StatusSelector({
     super.key,
@@ -18,6 +18,11 @@ class StatusSelector extends StatelessWidget {
   final Color background;
   final Color idleColor;
 
+  static const _rows = [
+    [GameStatus.novo, GameStatus.jogando, GameStatus.rejogar],
+    [GameStatus.finalizado, GameStatus.larguei],
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -29,19 +34,24 @@ class StatusSelector extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Row(
+        child: Column(
+          spacing: 4,
           children: [
-            for (final (index, status) in GameStatus.values.indexed) ...[
-              if (index > 0) const SizedBox(width: 4),
-              Expanded(
-                child: _Segment(
-                  status: status,
-                  selected: status == value,
-                  idleColor: idleColor,
-                  onTap: () => onChanged(status),
-                ),
+            for (final row in _rows)
+              Row(
+                spacing: 4,
+                children: [
+                  for (final status in row)
+                    Expanded(
+                      child: _Segment(
+                        status: status,
+                        selected: status == value,
+                        idleColor: idleColor,
+                        onTap: () => onChanged(status),
+                      ),
+                    ),
+                ],
               ),
-            ],
           ],
         ),
       ),

@@ -12,6 +12,7 @@ import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_filter_widgets.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/status_selector.dart';
 
@@ -149,6 +150,10 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
   }
 
   Future<void> _add(CatalogGame game) async {
+    if (_status == GameStatus.jogando && !await settleCurrentGame(context)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -539,149 +544,171 @@ class _SelectedPanel extends StatelessWidget {
           ),
         ],
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 14 + bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+      // Os botões ficam fora da rolagem, para estarem sempre à vista.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(child: _buildDetails(autoFilled)),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottom),
+            child: _buildActions(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetails(List<String> autoFilled) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.borderStrong,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                SizedBox(
-                  width: 64,
-                  height: 86,
-                  child: CoverArt(
-                    title: game.name,
-                    imageUrl: game.imageUrl,
-                    radius: 10,
-                    monoSize: 26,
-                  ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              SizedBox(
+                width: 64,
+                height: 86,
+                child: CoverArt(
+                  title: game.name,
+                  imageUrl: game.imageUrl,
+                  radius: 10,
+                  monoSize: 26,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        game.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20,
-                          height: 1.15,
-                        ),
-                      ),
-                      if (game.meta.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          game.meta,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Vamos preencher automaticamente',
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 8),
-            Text(autoFilled.join(' · '), style: const TextStyle(fontSize: 15)),
-            if (game.platforms.length > 1) ...[
-              const SizedBox(height: 18),
-              const Text(
-                'Onde você joga?',
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final option in game.platforms)
-                    ChoiceChip(
-                      label: Text(option),
-                      selected: option == platform,
-                      onSelected: (_) => onPlatform(option),
-                      showCheckmark: false,
-                      labelStyle: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: option == platform
-                            ? AppColors.accentText
-                            : AppColors.textSoft,
-                      ),
-                      backgroundColor: AppColors.background,
-                      selectedColor: AppColors.accentContainer,
-                      side: BorderSide(
-                        color: option == platform
-                            ? AppColors.accentBorderStrong
-                            : AppColors.border,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(12)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      game.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.displayFont,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        height: 1.15,
                       ),
                     ),
-                ],
+                    if (game.meta.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        game.meta,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Vamos preencher automaticamente',
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          Text(autoFilled.join(' · '), style: const TextStyle(fontSize: 15)),
+          if (game.platforms.length > 1) ...[
             const SizedBox(height: 18),
             const Text(
-              'Como está esse jogo pra você?',
+              'Onde você joga?',
               style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 8),
-            StatusSelector(
-              value: status,
-              onChanged: onStatus,
-              background: AppColors.background,
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: busy || inLibrary ? null : onAdd,
-              icon: busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: AppColors.onAccent,
-                      ),
-                    )
-                  : Icon(
-                      inLibrary ? Icons.check_rounded : Icons.add_rounded,
-                      size: 22,
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final option in game.platforms)
+                  ChoiceChip(
+                    label: Text(option),
+                    selected: option == platform,
+                    onSelected: (_) => onPlatform(option),
+                    showCheckmark: false,
+                    labelStyle: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: option == platform
+                          ? AppColors.accentText
+                          : AppColors.textSoft,
                     ),
-              label: Text(
-                inLibrary ? 'Já está na biblioteca' : 'Adicionar à biblioteca',
-              ),
-            ),
-            const SizedBox(height: 2),
-            TextButton(
-              onPressed: busy || inLibrary ? null : onReview,
-              child: const Text('Revisar detalhes antes de salvar'),
+                    backgroundColor: AppColors.background,
+                    selectedColor: AppColors.accentContainer,
+                    side: BorderSide(
+                      color: option == platform
+                          ? AppColors.accentBorderStrong
+                          : AppColors.border,
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
+                    ),
+                  ),
+              ],
             ),
           ],
-        ),
+          const SizedBox(height: 18),
+          const Text(
+            'Como está esse jogo pra você?',
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          StatusSelector(
+            value: status,
+            onChanged: onStatus,
+            background: AppColors.background,
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildActions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          onPressed: busy || inLibrary ? null : onAdd,
+          icon: busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: AppColors.onAccent,
+                  ),
+                )
+              : Icon(
+                  inLibrary ? Icons.check_rounded : Icons.add_rounded,
+                  size: 22,
+                ),
+          label: Text(
+            inLibrary ? 'Já está na biblioteca' : 'Adicionar à biblioteca',
+          ),
+        ),
+        const SizedBox(height: 2),
+        TextButton(
+          onPressed: busy || inLibrary ? null : onReview,
+          child: const Text('Revisar detalhes antes de salvar'),
+        ),
+      ],
     );
   }
 }

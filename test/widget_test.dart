@@ -35,6 +35,11 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField), 'Celeste');
     await tester.tap(find.text('Jogando'));
+    await tester.scrollUntilVisible(
+      find.text('Difícil'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Difícil'));
     await tester.tap(find.text('Salvar jogo'));
     await tester.pumpAndSettle();
@@ -130,7 +135,7 @@ void main() {
     expect(find.text('Sua biblioteca está vazia'), findsOneWidget);
   });
 
-  testWidgets('descobrir: "Jogar agora" tira o jogo da fila', (tester) async {
+  testWidgets('descobrir: "Quero jogar" tira o jogo da fila', (tester) async {
     final library = await pumpApp(
       tester,
       games: [
@@ -152,14 +157,11 @@ void main() {
     expect(find.text('Elden Ring'), findsWidgets);
     expect(find.text('Parecido com Hades'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Jogar agora'));
+    await tester.tap(find.byTooltip('Quero jogar'));
     await tester.pumpAndSettle();
-    expect(find.text('Bora jogar!'), findsOneWidget);
-    expect(library.byId('elden-ring')!.status, GameStatus.jogando);
+    expect(library.byId('elden-ring')!.upNextAt, isNotNull);
     expect(library.signals.single.liked, isTrue);
 
-    await tester.tap(find.text('Continuar descobrindo'));
-    await tester.pumpAndSettle();
     expect(find.text('Outer Wilds'), findsWidgets);
 
     await tester.tap(find.byTooltip('Pular'));
@@ -275,6 +277,8 @@ void main() {
       expect(find.text('Vamos preencher automaticamente'), findsOneWidget);
 
       await tester.tap(find.text('Switch').last);
+      await tester.ensureVisible(find.text('Jogando').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Jogando').last);
       await tester.tap(find.text('Adicionar à biblioteca'));
       await tester.pumpAndSettle();

@@ -20,7 +20,7 @@ class GameCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${game.name}, ${game.status.label}${game.hasRating ? ', nota ${game.rating} de 5' : ''}',
+          '${game.name}, ${game.statusLabel}${game.hasRating ? ', nota ${game.rating} de 5' : ''}',
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(
@@ -74,7 +74,7 @@ class _StatusLine extends StatelessWidget {
         SizedBox(width: game.hasRating ? 3 : 6),
         Flexible(
           child: Text(
-            game.hasRating ? '${game.rating},0' : game.status.label,
+            game.hasRating ? '${game.rating},0' : game.statusLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

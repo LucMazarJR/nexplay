@@ -38,3 +38,15 @@ String formatTimeAgo(DateTime date, {DateTime? now}) {
   final years = days ~/ 365;
   return years == 1 ? 'há 1 ano' : 'há $years anos';
 }
+
+/// Minúsculas e sem acentos, para comparar sem se preocupar com digitação.
+String withoutAccents(String text) {
+  const from = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const to = 'aaaaaeeeeiiiiooooouuuucn';
+  final buffer = StringBuffer();
+  for (final char in text.toLowerCase().split('')) {
+    final index = from.indexOf(char);
+    buffer.write(index >= 0 ? to[index] : char);
+  }
+  return buffer.toString();
+}

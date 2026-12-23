@@ -41,7 +41,14 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Adicionar primeiro jogo'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Nova tag'));
+    await tester.scrollUntilVisible(
+      find.text('Nova tag'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // Afasta do rodapé fixo, onde fica o botão de salvar.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Nova tag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Coop local');

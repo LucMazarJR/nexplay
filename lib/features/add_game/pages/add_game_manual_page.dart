@@ -10,7 +10,9 @@ import 'package:nexplay/features/add_game/pages/add_game_search_page.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
+import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
+import 'package:nexplay/features/library/widgets/endless_switch.dart';
 import 'package:nexplay/features/library/widgets/status_selector.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -39,10 +41,13 @@ class AddGameManualPage extends StatefulWidget {
 class _AddGameManualPageState extends State<AddGameManualPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  late final TextEditingController _franchiseController;
 
   String? _category;
   String? _platform;
   GameStatus _status = GameStatus.novo;
+  bool _endless = false;
+  List<String> _stores = [];
   List<String> _tags = [];
   String? _coverPath;
   String? _coverUrl;
@@ -59,10 +64,13 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
     _nameController = TextEditingController(
       text: source?.name ?? widget.initialName ?? '',
     );
+    _franchiseController = TextEditingController(text: source?.franchise);
     if (source != null) {
       _category = source.genre;
       _platform = source.platform;
       _status = source.status;
+      _endless = source.endless;
+      _stores = [...source.stores];
       _tags = [...source.tags];
       _coverPath = source.coverPath;
       _coverUrl = source.coverUrl;
@@ -74,6 +82,7 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _franchiseController.dispose();
     super.dispose();
   }
 
@@ -180,13 +189,15 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
     setState(() => _tags = [..._tags, clean]);
   }
 
-  void _toggleTag(String tag) {
-    setState(
-      () => _tags = _tags.contains(tag)
-          ? _tags.where((t) => t != tag).toList()
-          : [..._tags, tag],
-    );
-  }
+  void _toggleTag(String tag) => setState(() => _tags = _toggled(_tags, tag));
+
+  void _toggleStore(String store) =>
+      setState(() => _stores = _toggled(_stores, store));
+
+  static List<String> _toggled(List<String> values, String value) =>
+      values.contains(value)
+      ? values.where((v) => v != value).toList()
+      : [...values, value];
 
   Future<void> _save() async {
     final library = LibraryScope.read(context);
@@ -202,8 +213,18 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
     );
     if (!_formKey.currentState!.validate() || duplicate) return;
 
+    final starting =
+        _status == GameStatus.jogando &&
+        widget.editing?.status != GameStatus.jogando;
+    if (starting &&
+        !await settleCurrentGame(context, startingId: widget.editing?.id)) {
+      return;
+    }
+    if (!mounted) return;
+
     setState(() => _saving = true);
     final source = _source;
+    final franchise = _franchiseController.text.trim();
     final game = Game(
       id: widget.editing?.id ?? Game.newId(),
       name: name,
@@ -223,6 +244,11 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
       rawgId: source?.rawgId,
       playtimeHours: source?.playtimeHours,
       lastPlayedAt: source?.lastPlayedAt,
+      stores: _stores,
+      endless: _endless,
+      upNextAt: source?.upNextAt,
+      statusAt: source?.statusAt,
+      franchise: franchise.isEmpty ? null : franchise,
     );
 
     final navigator = Navigator.of(context);
@@ -412,6 +438,28 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
               idleColor: AppColors.textSoft,
               onChanged: (status) => setState(() => _status = status),
             ),
+            if (_status == GameStatus.finalizado) ...[
+              const SizedBox(height: 8),
+              EndlessSwitch(
+                value: _endless,
+                onChanged: (value) => setState(() => _endless = value),
+              ),
+            ],
+            const SizedBox(height: 20),
+            const Text('Onde', style: AppText.fieldLabel),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final store in {...GameOptions.stores, ..._stores})
+                  _TagToggle(
+                    label: store,
+                    selected: _stores.contains(store),
+                    onTap: () => _toggleStore(store),
+                  ),
+              ],
+            ),
             const SizedBox(height: 20),
             const Text('Tags', style: AppText.fieldLabel),
             const SizedBox(height: 8),
@@ -427,6 +475,20 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
                   ),
                 _NewTagButton(onTap: _addCustomTag),
               ],
+            ),
+            const SizedBox(height: 20),
+            const Text('Franquia', style: AppText.fieldLabel),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _franchiseController,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(fontSize: 15),
+              decoration: const InputDecoration(
+                hintText: 'Descoberta pelo nome',
+                helperText:
+                    'Só preencha se o app juntar o jogo com a série errada.',
+                helperMaxLines: 2,
+              ),
             ),
           ],
         ),

@@ -28,17 +28,20 @@ CACHE = ROOT / "build/seed/rawg_cache.json"
 REPORT = ROOT / "build/seed/sem_rawg.txt"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
-STATUS = {"Sim": "finalizado", "Quase": "jogando", "SF": "jogando", "Não": "novo"}
-PROGRESS = ["novo", "jogando", "finalizado"]
+STATUS = {"Sim": "finalizado", "Quase": "rejogar", "SF": "finalizado", "Não": "novo"}
+PROGRESS = ["novo", "rejogar", "finalizado"]
+STORES = {"Epic Games": "Epic", "PS": "PlayStation", "PS4": "PlayStation"}
 MIN_SCORE = 0.86
 
 # Opcional e fora do git, para o que o RAWG não acha do jeito que foi escrito:
 #   "nomes": {"nome na planilha": "nome certo"}
 #   "rawg": {"nome certo": "nome no RAWG"}  (null = não está lá)
+#   "jogando": ["nome certo"]  (o que está sendo jogado agora)
 FIXES_FILE = ROOT / "tool/seed_fixes.json"
 FIXES = json.loads(FIXES_FILE.read_text("utf-8")) if FIXES_FILE.exists() else {}
 NAMES = FIXES.get("nomes", {})
 RAWG_NAMES = FIXES.get("rawg", {})
+PLAYING = FIXES.get("jogando", [])
 
 
 def read_rows(path):
@@ -74,6 +77,11 @@ def platforms_for(where):
     return found + (["PlayStation"] if playstation else [])
 
 
+def stores_for(where):
+    parts = [p.strip() for p in where.split("/") if p.strip()]
+    return list(dict.fromkeys(STORES.get(p, p) for p in parts))
+
+
 def read_games(path):
     games = {}
     for row in list(read_rows(path))[1:]:
@@ -95,6 +103,7 @@ def read_games(path):
                 dict.fromkeys(p for p in (old["where"] + "/" + where).split("/") if p)
             )
             game["todo"] = old["todo"] or game["todo"]
+            game["endless"] = old["endless"] or game["endless"]
         games[key(name)] = game
     return list(games.values())
 
@@ -246,17 +255,14 @@ def main():
             # Nome corrigido à mão fica; os outros usam a grafia do RAWG.
             if game["name"] in NAMES.values():
                 data = {**data, "name": game["name"]}
-        notes = [
-            f"Falta: {game['todo']}" if game["todo"] else "",
-            "Jogo sem fim" if game["endless"] else "",
-            f"Onde: {game['where'].replace('/', ', ')}" if game["where"] else "",
-        ]
         output.append({
             "id": "seed-" + key(game["name"]).replace(" ", "-"),
             "name": game["name"],
-            "status": game["status"],
+            "status": "jogando" if game["name"] in PLAYING else game["status"],
+            "endless": game["endless"],
             "platforms": platforms_for(game["where"]),
-            "notes": "\n".join(n for n in notes if n),
+            "stores": stores_for(game["where"]),
+            "notes": game["todo"],
             "rawg": data,
         })
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

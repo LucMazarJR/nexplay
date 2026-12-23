@@ -59,7 +59,7 @@ void main() {
     expect(hollow.platform, 'PlayStation');
     expect(hollow.platforms, ['PlayStation', 'PC']);
     expect(hollow.genre, 'Plataforma');
-    expect(hollow.tags, ['Indie', 'Metroidvania']);
+    expect(hollow.tags, ['Metroidvania', 'Indie']);
     expect(hollow.developer, 'Team Cherry');
     expect(hollow.rawgId, 9767);
 
@@ -84,5 +84,104 @@ void main() {
     expect(game.status, GameStatus.finalizado);
     expect(game.rating, 5);
     expect(game.notes, 'Falta: o final verdadeiro');
+  });
+
+  test('a ordem inicial é embaralhada, e sempre a mesma', () {
+    final json = jsonEncode([
+      for (var i = 10; i < 40; i++)
+        {
+          'id': 'seed-$i',
+          'name': 'Jogo $i',
+          'status': 'novo',
+          'platforms': <String>[],
+        },
+    ]);
+    List<String> newestFirst(DateTime now) {
+      final games = parseSeed(json, now: now)
+        ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+      return [for (final game in games) game.name];
+    }
+
+    final order = newestFirst(DateTime(2026, 12, 23));
+    expect(order, isNot([...order]..sort()));
+    expect(newestFirst(DateTime(2027)), order);
+  });
+
+  group('biblioteca importada pela primeira versão', () {
+    String seedWith(Map<String, Object?> item) => jsonEncode([
+      {
+        'id': 'seed-omori',
+        'name': 'Omori',
+        'platforms': ['PC'],
+        ...item,
+      },
+    ]);
+
+    Future<Game> upgraded(Game old, Map<String, Object?> item) async {
+      final store = MemoryGameStore([old]);
+      await applySeed(store, seedWith(item));
+      return store.games.single;
+    }
+
+    Game old(GameStatus status, String notes) => Game(
+      id: 'seed-omori',
+      name: 'Omori',
+      status: status,
+      addedAt: DateTime(2026, 12, 20),
+      notes: notes,
+    );
+
+    test(
+      '"Onde" sai das anotações e quem não terminou vai para Rejogar',
+      () async {
+        final game = await upgraded(
+          old(
+            GameStatus.jogando,
+            'Falta: o final bom\nOnde: Steam\nver o guia',
+          ),
+          {
+            'status': 'rejogar',
+            'stores': ['Steam'],
+          },
+        );
+        expect(game.status, GameStatus.rejogar);
+        expect(game.stores, ['Steam']);
+        expect(game.notes, 'o final bom\nver o guia');
+      },
+    );
+
+    test('sem fim vira finalizado com a marca', () async {
+      final game = await upgraded(
+        old(GameStatus.jogando, 'Jogo sem fim\nOnde: GOG'),
+        {
+          'status': 'finalizado',
+          'endless': true,
+          'stores': ['GOG'],
+        },
+      );
+      expect(game.status, GameStatus.finalizado);
+      expect(game.endless, isTrue);
+      expect(game.notes, isEmpty);
+    });
+
+    test(
+      'não mexe no status que a pessoa mudou, nem roda duas vezes',
+      () async {
+        final item = {
+          'status': 'rejogar',
+          'stores': ['Steam'],
+        };
+        final game = await upgraded(
+          old(GameStatus.finalizado, 'Onde: Steam'),
+          item,
+        );
+        expect(game.status, GameStatus.finalizado);
+        expect(game.stores, ['Steam']);
+
+        // Depois de convertido, trocar a loja no app vale mais que o seed.
+        final again = await upgraded(game.copyWith(stores: ['GOG']), item);
+        expect(again.stores, ['GOG']);
+      },
+    );
   });
 }

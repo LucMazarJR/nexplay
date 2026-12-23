@@ -23,6 +23,13 @@ abstract final class GameOptions {
     'Mobile',
   ];
 
+  /// Onde dá para jogar ou conseguir o jogo.
+  static const List<String> stores = [...ownedStores, 'PlayStation', 'Pirata'];
+
+  /// Só as lojas em que o jogo é seu. Pirata diz onde achar, e PlayStation fica
+  /// de fora porque não há mais um console para jogar.
+  static const List<String> ownedStores = ['Steam', 'GOG', 'Epic', 'Prime'];
+
   static const List<String> presetTags = [
     'Indie',
     'Difícil',
