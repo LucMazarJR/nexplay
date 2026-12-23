@@ -86,6 +86,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
   int _suggestionsPage = 1;
   bool _suggestionsExhausted = false;
 
+  /// Número do último pedido ao RAWG. A resposta de um pedido antigo (o filtro
+  /// já mudou) é descartada.
+  int _suggestionsRequest = 0;
+
   List<_DeckItem> _queueDeck(LibraryController library) {
     final games = library.games.where((g) {
       if (g.status != GameStatus.novo) return false;
@@ -113,7 +117,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   Future<void> _loadSuggestions({bool reset = false}) async {
     final client = CatalogScope.of(context);
     final library = LibraryScope.read(context);
-    if (!client.isConfigured || _loadingSuggestions) return;
+    if (!client.isConfigured || (_loadingSuggestions && !reset)) return;
+    final request = ++_suggestionsRequest;
     if (reset) {
       _suggestions = [];
       _suggestionsPage = 1;
@@ -144,7 +149,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         platformFamily: _platform,
         page: _suggestionsPage,
       );
-      if (!mounted) return;
+      if (!mounted || request != _suggestionsRequest) return;
       final items = results
           .map(
             (game) => _DeckItem.fromCatalog(game, why: _whyFor(game, library)),
@@ -157,7 +162,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         _loadingSuggestions = false;
       });
     } on RawgException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _suggestionsRequest) return;
       setState(() {
         _loadingSuggestions = false;
         _suggestionsError = e.message;
@@ -219,7 +224,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
     if (picked == null) return;
     setState(() => _platform = picked == 'Todas' ? null : picked);
-    if (_mode == DiscoverMode.novos || _suggestions.isNotEmpty) {
+    if (_mode == DiscoverMode.novos ||
+        _suggestions.isNotEmpty ||
+        _loadingSuggestions) {
       _loadSuggestions(reset: true);
     }
   }
