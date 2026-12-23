@@ -106,7 +106,8 @@ class Game {
   /// Quando entrou na lista de Próximos. Nulo se não está nela.
   final DateTime? upNextAt;
 
-  /// Série escrita pela pessoa. Nulo: o app descobre pelo nome.
+  /// Série escolhida pela pessoa. Nulo: o app descobre pelo nome. Vazio: ela
+  /// disse que não é de nenhuma.
   final String? franchise;
 
   /// Quando o status mudou pela última vez.
@@ -123,6 +124,12 @@ class Game {
 
   String get statusLabel =>
       status == GameStatus.finalizado && endless ? 'Sem fim' : status.label;
+
+  /// Entra no Escolher: nunca jogado, para continuar ou sem fim.
+  bool get isPlayable =>
+      status == GameStatus.novo ||
+      status == GameStatus.continuar ||
+      (status == GameStatus.finalizado && endless);
 
   bool get hasRating => status == GameStatus.finalizado && rating != null;
 
@@ -166,6 +173,7 @@ class Game {
     bool? endless,
     DateTime? upNextAt,
     bool leaveUpNext = false,
+    String? Function()? franchise,
     DateTime? statusAt,
   }) {
     return Game(
@@ -190,7 +198,7 @@ class Game {
       stores: stores ?? this.stores,
       endless: endless ?? this.endless,
       upNextAt: leaveUpNext ? null : upNextAt ?? this.upNextAt,
-      franchise: franchise,
+      franchise: franchise == null ? this.franchise : franchise(),
       statusAt: statusAt ?? this.statusAt,
     );
   }

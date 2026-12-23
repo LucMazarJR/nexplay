@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/library/data/game_store.dart';
+import 'package:nexplay/features/library/models/franchises.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/game_options.dart';
 
@@ -16,9 +17,14 @@ class LibraryController extends ChangeNotifier {
   List<Game> get games => List.unmodifiable(_games);
   List<SwipeSignal> get signals => List.unmodifiable(_signals);
 
+  /// As franquias da biblioteca. São refeitas só quando ela muda.
+  Franchises get franchises => _franchises ??= Franchises(_games);
+  Franchises? _franchises;
+
   Future<void> load() async {
     _games = await _store.loadGames();
     _signals = await _store.loadSignals();
+    _franchises = null;
     notifyListeners();
   }
 
@@ -126,6 +132,16 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  /// Põe os jogos na franquia [name]. Vazio tira de qualquer uma, e nulo volta
+  /// a deixar o app descobrir pelo nome do jogo.
+  Future<void> setFranchise(Set<String> ids, String? name) async {
+    _games = [
+      for (final game in _games)
+        ids.contains(game.id) ? game.copyWith(franchise: () => name) : game,
+    ];
+    await _persist();
+  }
+
   Future<void> setRating(String id, int rating) async {
     final game = byId(id);
     if (game == null) return;
@@ -162,6 +178,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
+    _franchises = null;
     notifyListeners();
     await _store.saveGames(_games);
   }

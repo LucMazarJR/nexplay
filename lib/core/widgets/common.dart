@@ -2,6 +2,120 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 
+/// Barra das telas que abrem por cima: voltar, título e botões.
+class PageBar extends StatelessWidget implements PreferredSizeWidget {
+  const PageBar({super.key, required this.title, this.actions = const []});
+
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+    backgroundColor: AppColors.background,
+    surfaceTintColor: Colors.transparent,
+    titleSpacing: 0,
+    title: Text(title, style: AppText.pageTitle.copyWith(fontSize: 22)),
+    actions: [...actions, const SizedBox(width: 8)],
+  );
+}
+
+/// Área fixa embaixo da tela para o botão principal.
+class BottomAction extends StatelessWidget {
+  const BottomAction({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      14,
+      20,
+      20 + MediaQuery.paddingOf(context).bottom,
+    ),
+    decoration: const BoxDecoration(
+      color: AppColors.background,
+      border: Border(top: BorderSide(color: AppColors.surfaceHigh)),
+    ),
+    child: child,
+  );
+}
+
+/// Campo de busca com o botão de limpar.
+class SearchField extends StatefulWidget {
+  const SearchField({
+    super.key,
+    required this.hint,
+    required this.onChanged,
+    this.controller,
+    this.initial = '',
+  });
+
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  /// Só para quem precisa mudar o texto por fora.
+  final TextEditingController? controller;
+
+  /// Texto do começo, quando não há [controller].
+  final String initial;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  late final _controller =
+      widget.controller ?? TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    if (widget.controller == null) _controller.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _controller.clear();
+    widget.onChanged('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _controller,
+      builder: (_, value, _) => TextField(
+        controller: _controller,
+        onChanged: widget.onChanged,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 15),
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.textFaint,
+            size: 20,
+          ),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Limpar busca',
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: AppColors.textMuted,
+                  ),
+                  onPressed: _clear,
+                ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    );
+  }
+}
+
 /// Título das seções ("Status", "Tags"...).
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.trailing});

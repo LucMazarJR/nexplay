@@ -15,7 +15,6 @@ import 'package:nexplay/features/catalog/models/catalog_filters.dart';
 import 'package:nexplay/features/catalog/models/catalog_game.dart';
 import 'package:nexplay/features/catalog/widgets/catalog_preview_sheet.dart';
 import 'package:nexplay/features/pick/pick_filter.dart';
-import 'package:nexplay/features/pick/franchises.dart';
 import 'package:nexplay/features/pick/recommender.dart';
 import 'package:nexplay/features/pick/widgets/filter_sheet.dart';
 import 'package:nexplay/features/pick/widgets/swipe_card.dart';
@@ -132,8 +131,6 @@ class _PickPageState extends State<PickPage> {
   /// voltam depois de todos os outros.
   final List<String> _seen = [];
 
-  Franchises _franchises = Franchises(const []);
-
   /// O recomendador que montou a ordem atual da fila.
   Recommender _recommender = Recommender(library: const []);
 
@@ -170,9 +167,8 @@ class _PickPageState extends State<PickPage> {
   /// Jogos da biblioteca que passam nos filtros, por id. Cada franquia entra
   /// com um só.
   Map<String, Game> _queueGames(LibraryController library) {
-    _franchises = Franchises(library.games);
     return {
-      for (final game in _franchises.onePerFranchise(
+      for (final game in library.franchises.onePerFranchise(
         library.games.where(_filter.matches),
       ))
         game.id: game,
@@ -217,7 +213,7 @@ class _PickPageState extends State<PickPage> {
         _DeckItem.fromGame(
           game,
           why: _whyInQueue(game),
-          franchiseSize: _franchises.membersWith(game).length,
+          franchiseSize: library.franchises.membersWith(game).length,
         ),
   ];
 

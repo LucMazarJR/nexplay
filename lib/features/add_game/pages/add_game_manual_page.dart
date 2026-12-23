@@ -41,7 +41,6 @@ class AddGameManualPage extends StatefulWidget {
 class _AddGameManualPageState extends State<AddGameManualPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _franchiseController;
 
   String? _category;
   String? _platform;
@@ -64,7 +63,6 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
     _nameController = TextEditingController(
       text: source?.name ?? widget.initialName ?? '',
     );
-    _franchiseController = TextEditingController(text: source?.franchise);
     if (source != null) {
       _category = source.genre;
       _platform = source.platform;
@@ -82,7 +80,6 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
   @override
   void dispose() {
     _nameController.dispose();
-    _franchiseController.dispose();
     super.dispose();
   }
 
@@ -224,7 +221,6 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
 
     setState(() => _saving = true);
     final source = _source;
-    final franchise = _franchiseController.text.trim();
     final game = Game(
       id: widget.editing?.id ?? Game.newId(),
       name: name,
@@ -248,7 +244,7 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
       endless: _endless,
       upNextAt: source?.upNextAt,
       statusAt: source?.statusAt,
-      franchise: franchise.isEmpty ? null : franchise,
+      franchise: source?.franchise,
     );
 
     final navigator = Navigator.of(context);
@@ -295,28 +291,10 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
       ...library.popularTags(),
       ..._tags,
     }.toList();
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        title: Text(
-          _isEditing ? 'Editar jogo' : 'Adicionar jogo',
-          style: const TextStyle(
-            fontFamily: AppTheme.displayFont,
-            fontWeight: FontWeight.w700,
-            fontSize: 22,
-          ),
-        ),
-      ),
-      bottomNavigationBar: Container(
-        padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          border: Border(top: BorderSide(color: AppColors.surfaceHigh)),
-        ),
+      appBar: PageBar(title: _isEditing ? 'Editar jogo' : 'Adicionar jogo'),
+      bottomNavigationBar: BottomAction(
         child: FilledButton.icon(
           onPressed: _saving ? null : _save,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
@@ -475,20 +453,6 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
                   ),
                 _NewTagButton(onTap: _addCustomTag),
               ],
-            ),
-            const SizedBox(height: 20),
-            const Text('Franquia', style: AppText.fieldLabel),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _franchiseController,
-              textCapitalization: TextCapitalization.words,
-              style: const TextStyle(fontSize: 15),
-              decoration: const InputDecoration(
-                hintText: 'Descoberta pelo nome',
-                helperText:
-                    'Só preencha se o app juntar o jogo com a série errada.',
-                helperMaxLines: 2,
-              ),
             ),
           ],
         ),

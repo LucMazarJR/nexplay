@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/catalog/models/catalog_filters.dart';
@@ -57,22 +56,10 @@ class _CatalogGridPageState extends State<CatalogGridPage> {
     final filtered = _feed.filters != _initial;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        title: Text(
-          widget.title,
-          style: AppText.pageTitle.copyWith(fontSize: 22),
-        ),
+      appBar: PageBar(
+        title: widget.title,
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: CatalogFilterButton(
-              active: filtered,
-              onPressed: _chooseFilters,
-            ),
-          ),
+          CatalogFilterButton(active: filtered, onPressed: _chooseFilters),
         ],
       ),
       body: Column(

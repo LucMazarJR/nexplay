@@ -8,7 +8,7 @@ import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/add_game/pages/add_game_manual_page.dart';
-import 'package:nexplay/features/pick/pick_filter.dart';
+import 'package:nexplay/features/franchises/pages/franchise_page.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/play_flow.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
@@ -261,7 +261,7 @@ class _GameDetailPageState extends State<GameDetailPage> {
             onChanged: (value) => library.setEndless(game.id, value),
           ),
         ],
-        if (DeckGroup.of(game) != null)
+        if (game.isPlayable)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -314,6 +314,19 @@ class _GameDetailPageState extends State<GameDetailPage> {
           'Onde',
           game.stores.isEmpty ? 'Ainda não tenho' : game.stores.join(', '),
         ),
+        if (library.franchises.of(game) case final franchise?)
+          _InfoRow(
+            'Franquia',
+            franchise.name,
+            action: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FranchisePage(name: franchise.name),
+                ),
+              ),
+              child: const Text('Ver jogos'),
+            ),
+          ),
         _InfoRow('Adicionado', formatShortDate(game.addedAt)),
         // Na fila e sem registro, a linha não teria o que dizer.
         if (game.status != GameStatus.novo || game.lastPlayedAt != null)
