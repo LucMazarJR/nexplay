@@ -55,7 +55,7 @@ class ActiveFilters extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 spacing: 6,

@@ -25,7 +25,7 @@ class GameCard extends StatelessWidget {
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -34,6 +34,7 @@ class GameCard extends StatelessWidget {
                 title: game.name,
                 imageUrl: game.coverUrl,
                 imagePath: game.coverPath,
+                radius: 12,
               ),
             ),
             const SizedBox(height: 8),
