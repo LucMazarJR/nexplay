@@ -32,10 +32,13 @@ STATUS = {"Sim": "finalizado", "Quase": "jogando", "SF": "jogando", "Não": "nov
 PROGRESS = ["novo", "jogando", "finalizado"]
 MIN_SCORE = 0.86
 
-# Opcional e fora do git: {"nome na planilha": "nome certo"}, para os nomes que
-# o RAWG não encontra do jeito que foram escritos.
+# Opcional e fora do git, para o que o RAWG não acha do jeito que foi escrito:
+#   "nomes": {"nome na planilha": "nome certo"}
+#   "rawg": {"nome certo": "nome no RAWG"}  (null = não está lá)
 FIXES_FILE = ROOT / "tool/seed_fixes.json"
 FIXES = json.loads(FIXES_FILE.read_text("utf-8")) if FIXES_FILE.exists() else {}
+NAMES = FIXES.get("nomes", {})
+RAWG_NAMES = FIXES.get("rawg", {})
 
 
 def read_rows(path):
@@ -61,7 +64,7 @@ def clean_name(raw):
     name = re.sub(r"\s*\(\d+\)\s*$", "", name.strip())  # "(3)" = ordem da série
     name = re.sub(r"\s+", " ", name).strip()
     name = re.sub(r"\s1$", "", name)
-    return FIXES.get(name, name)
+    return NAMES.get(name, name)
 
 
 def platforms_for(where):
@@ -176,6 +179,9 @@ def slim(game, details):
 
 
 def lookup(name, api_key):
+    name = RAWG_NAMES.get(name, name)
+    if name is None:
+        return None
     query = re.sub(r"\s*\((\d{4})\)$", "", name)
     results = fetch("games", {"search": query, "page_size": 10}, api_key)["results"]
     match = choose(name, results)
@@ -239,6 +245,9 @@ def main():
             data = None
         if data:
             used.add(data["id"])
+            # Nome corrigido à mão fica; os outros usam a grafia do RAWG.
+            if game["name"] in NAMES.values():
+                data = {**data, "name": game["name"]}
         notes = [
             f"Falta: {game['todo']}" if game["todo"] else "",
             "Jogo sem fim" if game["endless"] else "",
