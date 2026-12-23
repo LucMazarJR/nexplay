@@ -176,6 +176,11 @@ class RawgClient {
       );
     } on SocketException {
       throw const RawgException('Sem conexão com a internet.');
+    } on TlsException {
+      // Comum em Wi-Fi que pede login antes de liberar a internet.
+      throw const RawgException(
+        'Não foi possível falar com o RAWG. Verifique sua conexão.',
+      );
     } on http.ClientException {
       throw const RawgException(
         'Não foi possível falar com o RAWG. Verifique sua conexão.',

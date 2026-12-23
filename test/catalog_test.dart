@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +159,11 @@ void main() {
       expect(params['ordering'], '-added');
       expect(params['page'], '2');
     });
+  });
+
+  test('falha de TLS vira mensagem amigável', () {
+    final client = fakeRawg([], (_) async => throw const HandshakeException());
+    expect(client.search('celeste'), throwsA(isA<RawgException>()));
   });
 
   group('filtros na tela Adicionar', () {
