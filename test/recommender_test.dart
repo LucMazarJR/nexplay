@@ -52,6 +52,31 @@ List<String> _rank(
 
 void main() {
   group('ordem', () {
+    test('nota quebrada pesa entre as duas cheias', () {
+      List<String> rank(double rpg, double puzzle) => _rank(
+        [
+          testGame('Masmorra', genre: 'RPG'),
+          testGame('Blocos', genre: 'Puzzle'),
+        ],
+        played: [
+          for (final (name, genre, rating) in [
+            ('Hades', 'RPG', rpg),
+            ('Portal', 'Puzzle', puzzle),
+          ])
+            testGame(
+              name,
+              status: GameStatus.finalizado,
+              genre: genre,
+              rating: rating,
+            ),
+        ],
+      );
+      // Com notas iguais, vale a ordem em que vieram.
+      expect(rank(3, 3).first, 'Masmorra');
+      expect(rank(3, 3.9).first, 'Blocos');
+      expect(rank(3.9, 3).first, 'Masmorra');
+    });
+
     test('o que parece com o que a pessoa gostou vem primeiro', () {
       final names = _rank(
         [

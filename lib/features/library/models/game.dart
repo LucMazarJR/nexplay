@@ -76,8 +76,9 @@ class Game {
 
   final List<String> tags;
 
-  /// Nota de 1 a 5. Só aparece quando o jogo está finalizado.
-  final int? rating;
+  /// Nota de 1 a 5, com uma casa decimal. Só aparece quando o jogo está
+  /// finalizado.
+  final double? rating;
 
   final String notes;
   final String? description;
@@ -174,7 +175,7 @@ class Game {
     String? platform,
     List<String>? platforms,
     List<String>? tags,
-    int? rating,
+    double? rating,
     String? notes,
     String? description,
     String? developer,
@@ -260,7 +261,7 @@ class Game {
       platform: json['platform'] as String?,
       platforms: _stringList(json['platforms']),
       tags: _stringList(json['tags']),
-      rating: (json['rating'] as num?)?.toInt(),
+      rating: (json['rating'] as num?)?.toDouble(),
       notes: json['notes'] as String? ?? '',
       description: json['description'] as String?,
       developer: json['developer'] as String?,

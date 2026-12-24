@@ -7,7 +7,7 @@ import 'package:nexplay/features/library/widgets/game_tile.dart';
 import 'helpers.dart';
 
 void main() {
-  Game done(String name, {int? rating, String? genre}) => testGame(
+  Game done(String name, {double? rating, String? genre}) => testGame(
     name,
     status: GameStatus.finalizado,
     rating: rating,
@@ -26,8 +26,8 @@ void main() {
       tester,
       games: [
         testGame('Tunic', genre: 'RPG'),
-        done('Celeste', rating: 3, genre: 'Plataforma'),
-        done('Hades', rating: 5, genre: 'RPG'),
+        done('Celeste', rating: 3.9, genre: 'Plataforma'),
+        done('Hades', rating: 4.1, genre: 'RPG'),
         done('Persona', rating: 4, genre: 'RPG'),
       ],
     );

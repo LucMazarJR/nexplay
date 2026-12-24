@@ -38,6 +38,14 @@ void main() {
       expect(copy.hasRating, isTrue);
     });
 
+    test('nota: guarda uma casa e lê a inteira de antes', () {
+      final game = testGame('Hades', rating: 3.2);
+      expect(Game.fromJson(game.toJson()).rating, 3.2);
+      expect(Game.fromJson({...game.toJson(), 'rating': 4}).rating, 4);
+      expect(formatRating(3.2), '3,2');
+      expect(formatRating(4), '4,0');
+    });
+
     test('nota só conta quando finalizado', () {
       expect(
         testGame('Celeste', status: GameStatus.jogando, rating: 4).hasRating,

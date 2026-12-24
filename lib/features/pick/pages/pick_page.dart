@@ -360,7 +360,7 @@ class _PickPageState extends State<PickPage> {
     final reason = recommender.reasonFor(GameTraits.ofCatalog(game));
     if (reason != null) return reason;
     if (game.rating != null && game.rating! >= 4) {
-      return 'Nota ${game.rating!.toStringAsFixed(1).replaceAll('.', ',')} no RAWG';
+      return 'Nota ${formatRating(game.rating!)} no RAWG';
     }
     return 'Popular no RAWG';
   }

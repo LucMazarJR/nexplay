@@ -300,7 +300,7 @@ class _GameDetailPageState extends State<GameDetailPage> {
         if (isDone) ...[
           const SizedBox(height: 24),
           _RatingCard(
-            rating: game.rating ?? 0,
+            rating: game.rating,
             onRate: (value) => library.setRating(game.id, value),
           ),
         ],
@@ -523,21 +523,48 @@ class _MoreButton extends StatelessWidget {
   }
 }
 
-class _RatingCard extends StatelessWidget {
+/// As cinco estrelas. Tocar em uma dá a nota cheia; arrastar o dedo por elas
+/// dá as notas quebradas.
+class _RatingCard extends StatefulWidget {
   const _RatingCard({required this.rating, required this.onRate});
 
-  final int rating;
-  final ValueChanged<int> onRate;
+  /// Nulo enquanto a pessoa não avaliou.
+  final double? rating;
+  final ValueChanged<double> onRate;
+
+  @override
+  State<_RatingCard> createState() => _RatingCardState();
+}
+
+class _RatingCardState extends State<_RatingCard> {
+  static const double _starWidth = 48;
+
+  /// A nota embaixo do dedo. Só é salva quando ele solta.
+  double? _dragging;
+
+  void _drag(double x) => setState(
+    () => _dragging = ((x / _starWidth).clamp(1, 5) * 10).round() / 10,
+  );
+
+  void _endDrag() {
+    final rating = _dragging;
+    if (rating == null) return;
+    setState(() => _dragging = null);
+    widget.onRate(rating);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final rating = _dragging ?? widget.rating;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionLabel(
           'Sua nota',
           trailing: Text(
-            rating > 0 ? '$rating de 5' : 'Toque para avaliar',
+            rating == null
+                ? 'Toque ou arraste'
+                : '${formatRating(rating)} de 5',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -548,25 +575,69 @@ class _RatingCard extends StatelessWidget {
         const SizedBox(height: 8),
         Transform.translate(
           offset: const Offset(-6, 0),
-          child: Row(
-            children: [
-              for (var n = 1; n <= 5; n++)
-                IconButton(
-                  tooltip: 'Nota $n de 5',
-                  onPressed: () => onRate(n),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  icon: Icon(
-                    n <= rating
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    size: 32,
-                    color: n <= rating ? AppColors.star : AppColors.starOff,
-                  ),
-                ),
-            ],
+          // Sem o Align, daria para arrastar no espaço vazio ao lado.
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: GestureDetector(
+              onHorizontalDragStart: (d) => _drag(d.localPosition.dx),
+              onHorizontalDragUpdate: (d) => _drag(d.localPosition.dx),
+              onHorizontalDragEnd: (_) => _endDrag(),
+              onHorizontalDragCancel: _endDrag,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var n = 1; n <= 5; n++)
+                    IconButton(
+                      tooltip: 'Nota $n de 5',
+                      onPressed: () => widget.onRate(n.toDouble()),
+                      constraints: const BoxConstraints.tightFor(
+                        width: _starWidth,
+                        height: 48,
+                      ),
+                      icon: _Star(fill: (rating ?? 0) - (n - 1)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma estrela preenchida da esquerda para a direita. [fill] vai de 0 a 1.
+class _Star extends StatelessWidget {
+  const _Star({required this.fill});
+
+  final double fill;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 32.0;
+    if (fill >= 1) {
+      return const Icon(Icons.star_rounded, size: size, color: AppColors.star);
+    }
+    const empty = Icon(
+      Icons.star_outline_rounded,
+      size: size,
+      color: AppColors.starOff,
+    );
+    if (fill <= 0) return empty;
+    return Stack(
+      children: [
+        empty,
+        ClipRect(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            // O desenho não encosta nas bordas do ícone.
+            widthFactor: 0.1 + 0.8 * fill,
+            heightFactor: 1,
+            child: const Icon(
+              Icons.star_rounded,
+              size: size,
+              color: AppColors.star,
+            ),
           ),
         ),
       ],

@@ -157,6 +157,17 @@ class Recommender {
     }
   }
 
+  /// Quanto cada nota cheia pesa no gosto, de 1 a 5.
+  static const _ratingWeights = [-1.0, -0.5, 0.2, 0.7, 1.0];
+
+  /// As notas quebradas ficam no meio das duas cheias: 3,5 pesa 0,45.
+  static double _weightOfRating(double rating) {
+    final below = rating.floor().clamp(1, 4);
+    final from = _ratingWeights[below - 1];
+    final to = _ratingWeights[below];
+    return from + (to - from) * (rating - below);
+  }
+
   void _learnFromLibrary(List<Game> library, DateTime now) {
     for (final game in library) {
       final weight = switch (game.status) {
@@ -166,11 +177,7 @@ class Recommender {
         GameStatus.larguei => -0.7,
         GameStatus.finalizado => switch (game.rating) {
           null => 0.5,
-          1 => -1.0,
-          2 => -0.5,
-          3 => 0.2,
-          4 => 0.7,
-          _ => 1.0,
+          final rating => _weightOfRating(rating),
         },
       };
       // O que foi jogado há pouco diz mais sobre o gosto de agora.

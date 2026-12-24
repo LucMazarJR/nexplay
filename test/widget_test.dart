@@ -108,16 +108,59 @@ void main() {
 
     await tester.tap(find.text('Finalizado'));
     await tester.pumpAndSettle();
-    expect(find.text('Toque para avaliar'), findsOneWidget);
+    expect(find.text('Toque ou arraste'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Nota 4 de 5'));
     await tester.pumpAndSettle();
-    expect(find.text('4 de 5'), findsOneWidget);
+    expect(find.text('4,0 de 5'), findsOneWidget);
 
     final game = library.byId('hollow-knight')!;
     expect(game.status, GameStatus.finalizado);
     expect(game.rating, 4);
   });
+
+  for (final width in [320.0, 360.0]) {
+    testWidgets('detalhe: nota quebrada na tela de $width', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final library = await pumpApp(
+        tester,
+        games: [testGame('Celeste', status: GameStatus.finalizado)],
+      );
+      double? rating() => library.byId('celeste')!.rating;
+
+      await tester.tap(find.text('Celeste'));
+      await tester.pumpAndSettle();
+      expect(find.text('Toque ou arraste'), findsOneWidget);
+
+      // Arrasta da primeira estrela até o meio da quarta.
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byTooltip('Nota 1 de 5')),
+      );
+      await drag.moveBy(const Offset(30, 0));
+      await drag.moveTo(tester.getCenter(find.byTooltip('Nota 4 de 5')));
+      await tester.pump();
+      expect(find.text('3,5 de 5'), findsOneWidget);
+      expect(rating(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(rating(), 3.5);
+
+      // Passar das pontas fica no mínimo e no máximo.
+      final stars = find.byTooltip('Nota 3 de 5');
+      await tester.drag(stars, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(rating(), 1);
+      await tester.tap(find.byTooltip('Nota 5 de 5'));
+      await tester.pumpAndSettle();
+      expect(rating(), 5);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
+      expect(find.text('5,0'), findsOneWidget);
+    });
+  }
 
   testWidgets('detalhe: remove o jogo da biblioteca', (tester) async {
     final library = await pumpApp(tester, games: [testGame('Balatro')]);

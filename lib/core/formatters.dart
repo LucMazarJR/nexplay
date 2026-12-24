@@ -47,6 +47,10 @@ String formatTimeAgo(DateTime date, {DateTime? now}) {
   return years == 1 ? 'há 1 ano' : 'há $years anos';
 }
 
+/// Nota com uma casa: "4,0", "3,2".
+String formatRating(double rating) =>
+    rating.toStringAsFixed(1).replaceAll('.', ',');
+
 /// Minúsculas e sem acentos, para comparar sem se preocupar com digitação.
 String withoutAccents(String text) {
   const from = 'áàâãäéèêëíìîïóòôõöúùûüçñ';

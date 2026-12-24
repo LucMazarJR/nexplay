@@ -164,10 +164,12 @@ class LibraryController extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> setRating(String id, int rating) async {
+  /// Guarda a nota com uma casa decimal, de 1 a 5.
+  Future<void> setRating(String id, double rating) async {
     final game = byId(id);
     if (game == null) return;
-    await update(game.copyWith(rating: rating.clamp(1, 5)));
+    final rounded = (rating.clamp(1, 5) * 10).round() / 10;
+    await update(game.copyWith(rating: rounded));
   }
 
   Future<void> setNotes(String id, String notes) async {

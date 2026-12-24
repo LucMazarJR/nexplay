@@ -459,17 +459,17 @@ class _GameLibraryState extends State<GameLibrary> {
 class _Rating extends StatelessWidget {
   const _Rating(this.rating);
 
-  final int rating;
+  final double rating;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Nota $rating de 5',
+      label: 'Nota ${formatRating(rating)} de 5',
       excludeSemantics: true,
       child: Row(
         children: [
           Text(
-            '$rating',
+            formatRating(rating),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(width: 3),

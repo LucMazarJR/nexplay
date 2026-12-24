@@ -12,7 +12,7 @@ Game testGame(
   String? genre,
   String? platform,
   List<String> tags = const [],
-  int? rating,
+  double? rating,
   int? playtimeHours,
   DateTime? addedAt,
   List<String> stores = const [],
