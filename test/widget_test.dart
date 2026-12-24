@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/pages/game_detail.dart';
 
 import 'helpers.dart';
 
@@ -161,6 +162,62 @@ void main() {
       expect(find.text('5,0'), findsOneWidget);
     });
   }
+
+  testWidgets('detalhe: arrastar para o lado passa para o próximo jogo', (
+    tester,
+  ) async {
+    final library = await pumpApp(
+      tester,
+      games: [
+        for (final (i, name) in ['Hades', 'Tunic', 'Celeste', 'Limbo'].indexed)
+          testGame(
+            name,
+            status: name == 'Tunic' ? GameStatus.novo : GameStatus.finalizado,
+            addedAt: DateTime(2026, 9, 12 - i),
+          ),
+      ],
+    );
+    // Só os da aba aberta entram na sequência.
+    await tester.ensureVisible(find.text('Finalizado').first);
+    await tester.tap(find.text('Finalizado').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hades'));
+    await tester.pumpAndSettle();
+
+    final title = find.descendant(
+      of: find.byType(GameDetailPage),
+      matching: find.text('Celeste'),
+    );
+    expect(title, findsNothing);
+
+    // Nas estrelas, arrastar dá a nota e não troca de jogo.
+    await tester.drag(find.byTooltip('Nota 1 de 5'), const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(library.byId('hades')!.rating, greaterThan(1));
+    expect(title, findsNothing);
+
+    // Uma anotação que acabou de ser escrita não se perde na troca.
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Muito bom');
+    await tester.pump();
+    await tester.fling(find.text('Status'), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    expect(library.byId('hades')!.notes, 'Muito bom');
+
+    // Sair da aba não tira o jogo da sequência já aberta.
+    await tester.tap(find.text('Larguei'));
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+
+    await tester.fling(find.text('Status'), const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('Muito bom'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GameDetailPage), findsNothing);
+  });
 
   testWidgets('detalhe: remove o jogo da biblioteca', (tester) async {
     final library = await pumpApp(tester, games: [testGame('Balatro')]);

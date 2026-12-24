@@ -7,7 +7,7 @@ import 'package:nexplay/features/add_game/add_game_flow.dart';
 import 'package:nexplay/features/library/data/library_view_store.dart';
 import 'package:nexplay/features/library/models/game.dart';
 import 'package:nexplay/features/library/models/library_filter.dart';
-import 'package:nexplay/features/library/pages/game_detail.dart';
+import 'package:nexplay/features/library/pages/game_pager.dart';
 import 'package:nexplay/features/library/state/library_controller.dart';
 import 'package:nexplay/features/library/widgets/active_filters.dart';
 import 'package:nexplay/features/library/widgets/game_card.dart';
@@ -157,9 +157,13 @@ class _GameLibraryState extends State<GameLibrary> {
     );
   }
 
-  void _openGame(Game game) {
+  /// Abre o jogo. Arrastando para o lado, vêm os outros de [games].
+  void _openGame(Game game, List<Game> games) {
+    final ids = [for (final game in games) game.id];
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => GameDetailPage(gameId: game.id)),
+      MaterialPageRoute<void>(
+        builder: (_) => GamePager(gameIds: ids, initialId: game.id),
+      ),
     );
   }
 
@@ -261,7 +265,7 @@ class _GameLibraryState extends State<GameLibrary> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => GameCard(
                       game: games[index],
-                      onTap: () => _openGame(games[index]),
+                      onTap: () => _openGame(games[index], games),
                     ),
                     childCount: games.length,
                   ),
@@ -279,7 +283,7 @@ class _GameLibraryState extends State<GameLibrary> {
         ? games.where((g) => g.hasRating).length
         : games.length;
     return [
-      _buildTiles(games.sublist(0, rated)),
+      _buildTiles(games.sublist(0, rated), all: games),
       if (rated < games.length) ...[
         SliverToBoxAdapter(
           child: Padding(
@@ -299,7 +303,7 @@ class _GameLibraryState extends State<GameLibrary> {
             ),
           ),
         ),
-        _buildTiles(games.sublist(rated)),
+        _buildTiles(games.sublist(rated), all: games),
       ],
       SliverToBoxAdapter(
         child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
@@ -307,21 +311,22 @@ class _GameLibraryState extends State<GameLibrary> {
     ];
   }
 
-  Widget _buildTiles(List<Game> games) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    sliver: SliverList.builder(
-      itemCount: games.length,
-      itemBuilder: (_, index) {
-        final game = games[index];
-        return GameTile(
-          game: game,
-          details: [game.genre, game.releaseYear?.toString()],
-          onTap: () => _openGame(game),
-          trailing: game.hasRating ? _Rating(game.rating!) : null,
-        );
-      },
-    ),
-  );
+  Widget _buildTiles(List<Game> games, {required List<Game> all}) =>
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        sliver: SliverList.builder(
+          itemCount: games.length,
+          itemBuilder: (_, index) {
+            final game = games[index];
+            return GameTile(
+              game: game,
+              details: [game.genre, game.releaseYear?.toString()],
+              onTap: () => _openGame(game, all),
+              trailing: game.hasRating ? _Rating(game.rating!) : null,
+            );
+          },
+        ),
+      );
 
   /// Diz por que a lista está vazia e oferece desfazer.
   Widget _buildNoResults() {
