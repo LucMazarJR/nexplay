@@ -240,7 +240,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
-      expect(calls.single.queryParameters['search'], 'hollow');
+      final searches = calls.where((c) => c.path == '/api/games');
+      expect(searches.single.queryParameters['search'], 'hollow');
       expect(find.text('2 resultados'), findsOneWidget);
 
       // Esconde o teclado para o painel do jogo selecionado aparecer.

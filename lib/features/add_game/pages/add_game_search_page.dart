@@ -90,7 +90,9 @@ class _AddGameSearchPageState extends State<AddGameSearchPage> {
       _error = null;
     });
     try {
-      final results = await client.search(text, filters: _filters);
+      final found = await client.search(text, filters: _filters);
+      if (!mounted || id != _requestId) return;
+      final results = await client.withoutDlc(found);
       if (!mounted || id != _requestId) return;
       setState(() {
         _results = results;

@@ -201,6 +201,30 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('a busca pelo nome não mostra DLC', (tester) async {
+      final client = RawgClient(
+        apiKey: 'teste',
+        httpClient: MockClient(
+          (request) async => jsonResponse(
+            request.url.path == '/api/games'
+                ? {
+                    'results': [
+                      rawgGame(1, 'The Alters: Last Variable'),
+                      rawgGame(2, 'The Alters'),
+                    ],
+                  }
+                : {'description_raw': 'This DLC follows the ending.'},
+          ),
+        ),
+      );
+      await pumpApp(tester, catalog: client);
+      await searchFor(tester, 'alters');
+      await tester.pumpAndSettle();
+      expect(find.text('1 resultado'), findsOneWidget);
+      expect(find.text('The Alters'), findsWidgets);
+      expect(find.text('The Alters: Last Variable'), findsNothing);
+    });
+
     testWidgets('aplica, mostra o que está ativo e limpa', (tester) async {
       final calls = <Uri>[];
       await pumpApp(
