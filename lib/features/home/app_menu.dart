@@ -5,6 +5,7 @@ import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/features/backup/backup_flow.dart';
 import 'package:nexplay/features/franchises/pages/franchises_page.dart';
 import 'package:nexplay/features/library/pages/game_library.dart';
+import 'package:nexplay/features/library/pages/upcoming_page.dart';
 
 /// Menu lateral, aberto pelo botão no alto da Biblioteca.
 class AppMenu extends StatelessWidget {
@@ -48,6 +49,12 @@ class AppMenu extends StatelessWidget {
               title: 'Franquias',
               subtitle: 'Os jogos de cada série',
               onTap: () => goTo(const FranchisesPage()),
+            ),
+            _MenuItem(
+              icon: Icons.event_outlined,
+              title: 'Ainda não lançaram',
+              subtitle: 'Por data, fora do Escolher',
+              onTap: () => goTo(const UpcomingPage()),
             ),
             const SizedBox(height: 20),
             const _MenuTitle('Backup'),

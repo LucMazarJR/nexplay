@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nexplay/core/formatters.dart';
 import 'package:nexplay/features/library/data/game_store.dart';
 import 'package:nexplay/features/library/models/franchises.dart';
 import 'package:nexplay/features/library/models/game.dart';
@@ -53,6 +54,17 @@ class LibraryController extends ChangeNotifier {
   List<Game> get upNext =>
       _games.where((g) => g.upNextAt != null).toList()
         ..sort((a, b) => a.upNextAt!.compareTo(b.upNextAt!));
+
+  /// Os que ainda não saíram, por data. Os sem data vão para o fim.
+  List<Game> get upcoming {
+    final never = DateTime(9999);
+    return _games.where((g) => g.isUpcoming()).toList()..sort((a, b) {
+      final byDate = (a.releaseDate ?? never).compareTo(b.releaseDate ?? never);
+      return byDate != 0
+          ? byDate
+          : withoutAccents(a.name).compareTo(withoutAccents(b.name));
+    });
+  }
 
   /// Tags mais usadas na biblioteca que não estão entre as sugeridas.
   List<String> popularTags({int limit = 4}) {

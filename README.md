@@ -11,6 +11,7 @@ App Flutter para organizar a sua biblioteca de jogos: o que você tem, o que est
 - **Descobrir**: jogos que ainda não estão na biblioteca: recomendados, em alta, lançamentos e por gênero.
 - **Lista** (menu lateral): a biblioteca em linhas, das maiores notas para as menores, com os mesmos filtros.
 - **Franquias** (menu lateral): os jogos de cada série juntos. Dá para pôr, tirar, trocar o nome e criar outras.
+- **Ainda não lançaram** (menu lateral): os jogos que ainda vão sair, por data. Eles só entram no Escolher no dia do lançamento.
 - **Backup** (menu lateral): salva tudo em um arquivo (no Drive, por exemplo) e restaura depois.
 
 Tudo fica salvo no próprio aparelho.

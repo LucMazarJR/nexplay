@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/formatters.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
 import 'package:nexplay/features/library/models/franchises.dart';
 import 'package:nexplay/features/library/models/game.dart';
+import 'package:nexplay/features/library/widgets/game_tile.dart';
 import 'package:nexplay/features/pick/pick_filter.dart';
 
 import 'helpers.dart';
@@ -77,6 +79,43 @@ void main() {
     expect(find.text('Ainda sem data'), findsNothing);
     expect(find.text('Pôr em Próximos'), findsOneWidget);
     expect(library.byId('fallout-5')!.isUpcoming(), isFalse);
+  });
+
+  testWidgets('menu: por data, com busca, e some quando sai', (tester) async {
+    // Datas longe de hoje: a tela usa o relógio de verdade.
+    final soon = testGame('Zelda').copyWith(releaseDate: DateTime(2096, 5));
+    final later = testGame('Fable')
+        .copyWith(releaseDate: DateTime(2097, 12, 31));
+    await pumpApp(tester, games: [undated, later, testGame('Hades'), soon]);
+    await openMenu(tester, 'Ainda não lançaram');
+
+    List<String> listed() => [
+      for (final tile in tester.widgetList<GameTile>(find.byType(GameTile)))
+        tile.game.name,
+    ];
+    expect(listed(), ['Zelda', 'Fable', 'Fallout 5']);
+    expect(find.text('2096'), findsOneWidget);
+    expect(find.text('Sem data'), findsOneWidget);
+    expect(find.text('Novo · Em 2097'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'fall');
+    await tester.pumpAndSettle();
+    expect(listed(), ['Fallout 5']);
+
+    await tester.tap(find.text('Fallout 5'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Já saiu'));
+    await tester.tap(find.text('Já saiu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum jogo com esse nome.'), findsOneWidget);
+  });
+
+  testWidgets('menu sem nada para esperar', (tester) async {
+    await pumpApp(tester, games: [testGame('Hades')]);
+    await openMenu(tester, 'Ainda não lançaram');
+    expect(find.text('Nada para esperar'), findsOneWidget);
   });
 
   testWidgets('editar o jogo mantém a data de lançamento', (tester) async {
