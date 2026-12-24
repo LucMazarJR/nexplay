@@ -14,11 +14,15 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final _scaffold = GlobalKey<ScaffoldState>();
   int _index = 0;
+  bool _menuOpen = false;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final shell = Scaffold(
+      key: _scaffold,
+      onEndDrawerChanged: (open) => setState(() => _menuOpen = open),
       // Só pelo botão: arrastar da borda é o gesto de voltar do Android.
       endDrawer: const AppMenu(),
       endDrawerEnableOpenDragGesture: false,
@@ -57,6 +61,15 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
       ),
+    );
+    // O Flutter não avisa o Android de que o menu fecha com o voltar, e o
+    // Android novo sairia do app. O PopScope avisa.
+    return PopScope(
+      canPop: !_menuOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _scaffold.currentState?.closeEndDrawer();
+      },
+      child: shell,
     );
   }
 }

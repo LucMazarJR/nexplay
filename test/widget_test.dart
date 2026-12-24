@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -162,6 +163,40 @@ void main() {
       expect(find.text('5,0'), findsOneWidget);
     });
   }
+
+  testWidgets('voltar do Android fecha o menu lateral', (tester) async {
+    // O que o app diz ao Android: se é ele quem trata o voltar.
+    final handles = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handles.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpApp(tester, games: [testGame('Hades')]);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Franquias'), findsOneWidget);
+    expect(handles.last, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Franquias'), findsNothing);
+    expect(handles.last, isFalse, reason: 'com o menu fechado, sai do app');
+
+    // Abrir uma página pelo menu e voltar cai na biblioteca, sem o menu.
+    await openMenu(tester, 'Franquias');
+    expect(handles.last, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Hades'), findsOneWidget);
+    expect(find.byTooltip('Menu'), findsOneWidget);
+    expect(handles.last, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('detalhe: arrastar para o lado passa para o próximo jogo', (
     tester,
