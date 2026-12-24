@@ -463,6 +463,110 @@ void main() {
       expect(library.upNext, hasLength(1));
     });
 
+    group('ao começar um deles', () {
+      Game waiting(String name, int day) =>
+          testGame(name).copyWith(upNextAt: DateTime(2026, 12, day));
+
+      Future<LibraryController> playCeleste(
+        WidgetTester tester, {
+        List<Game> others = const [],
+      }) async {
+        final library = await pumpApp(
+          tester,
+          games: [waiting('Celeste', 1), ...others],
+        );
+        await openPick(tester);
+        await openUpNext(tester);
+        await tester.tap(find.byTooltip('Jogar Celeste'));
+        await tester.pumpAndSettle();
+        return library;
+      }
+
+      testWidgets('dá para limpar os outros', (tester) async {
+        final library = await playCeleste(
+          tester,
+          others: [waiting('Hades', 2), waiting('Tunic', 3)],
+        );
+        expect(library.byId('celeste')!.status, GameStatus.jogando);
+        expect(find.text('E os outros 2 de Próximos?'), findsOneWidget);
+
+        await tester.tap(find.text('Limpar a lista'));
+        await tester.pumpAndSettle();
+        expect(library.upNext, isEmpty);
+        expect(library.byId('hades')!.status, GameStatus.novo);
+        expect(find.text('Bora jogar!'), findsOneWidget);
+      });
+
+      testWidgets('dá para deixar os outros, também sem responder', (
+        tester,
+      ) async {
+        final library = await playCeleste(
+          tester,
+          others: [waiting('Hades', 2)],
+        );
+        expect(find.text('E Hades, em Próximos?'), findsOneWidget);
+        await tester.tapAt(const Offset(195, 30));
+        await tester.pumpAndSettle();
+        expect(library.byId('celeste')!.status, GameStatus.jogando);
+        expect(library.upNext.single.name, 'Hades');
+        expect(find.text('Bora jogar!'), findsOneWidget);
+      });
+
+      testWidgets('não pergunta se ele era o único', (tester) async {
+        await playCeleste(tester);
+        expect(find.text('Limpar a lista'), findsNothing);
+        expect(find.text('Bora jogar!'), findsOneWidget);
+      });
+
+      testWidgets('pergunta também na tela do jogo', (tester) async {
+        final library = await pumpApp(
+          tester,
+          games: [waiting('Celeste', 1), waiting('Hades', 2)],
+        );
+        await openPick(tester);
+        await openUpNext(tester);
+        await tester.tap(find.text('Celeste'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jogando').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Limpar a lista'));
+        await tester.pumpAndSettle();
+        expect(library.playing.single.name, 'Celeste');
+        expect(library.upNext, isEmpty);
+      });
+
+      testWidgets('não pergunta se o jogo não estava na lista', (tester) async {
+        final library = await pumpApp(
+          tester,
+          games: [testGame('Celeste'), waiting('Hades', 2)],
+        );
+        await tester.tap(find.text('Celeste').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jogando').last);
+        await tester.pumpAndSettle();
+        expect(library.playing.single.name, 'Celeste');
+        expect(find.text('Limpar a lista'), findsNothing);
+        expect(library.upNext.single.name, 'Hades');
+      });
+
+      testWidgets('os limpos voltam para o fim da fila', (tester) async {
+        final library = await pumpApp(
+          tester,
+          games: [for (var i = 0; i < 8; i++) testGame('$i jogo')],
+        );
+        await openPick(tester);
+        final liked = topCard(library);
+        await like(tester);
+        await library.clearUpNext();
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 7; i++) {
+          expect(topCard(library), isNot(liked));
+          await skip(tester);
+        }
+        expect(topCard(library), liked);
+      });
+    });
+
     testWidgets('dá para tirar da lista', (tester) async {
       final library = await pumpApp(
         tester,

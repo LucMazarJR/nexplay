@@ -154,6 +154,15 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  /// Tira todos da lista de Próximos.
+  Future<void> clearUpNext() async {
+    _games = [
+      for (final game in _games)
+        game.upNextAt == null ? game : game.copyWith(leaveUpNext: true),
+    ];
+    await _persist();
+  }
+
   /// Põe os jogos na franquia [name]. Vazio tira de qualquer uma, e nulo volta
   /// a deixar o app descobrir pelo nome do jogo.
   Future<void> setFranchise(Set<String> ids, String? name) async {

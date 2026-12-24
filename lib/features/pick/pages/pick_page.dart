@@ -490,8 +490,11 @@ class _PickPageState extends State<PickPage> {
       final saving = liked ? library.setUpNext(game.id, true) : null;
       setState(() {
         _swipes++;
-        _seen.remove(game.id);
-        if (!liked) _seen.add(game.id);
+        // O curtido também conta como visto: se sair de Próximos, volta para o
+        // fim da fila.
+        _seen
+          ..remove(game.id)
+          ..add(game.id);
         _rankQueue();
       });
       await saving;
@@ -535,9 +538,7 @@ class _PickPageState extends State<PickPage> {
   }
 
   Future<void> _play(Game game) async {
-    final library = LibraryScope.read(context);
-    if (!await settleCurrentGame(context, startingId: game.id)) return;
-    await library.setStatus(game.id, GameStatus.jogando);
+    if (!await startPlaying(context, game)) return;
     if (mounted) await _showMatch(_DeckItem.fromGame(game, why: ''), game.id);
   }
 

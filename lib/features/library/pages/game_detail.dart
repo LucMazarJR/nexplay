@@ -65,11 +65,11 @@ class _GameDetailPageState extends State<GameDetailPage> {
 
   Future<void> _changeStatus(Game game, GameStatus status) async {
     if (status == game.status) return;
-    final starting = status == GameStatus.jogando;
-    if (starting && !await settleCurrentGame(context, startingId: game.id)) {
-      return;
+    if (status == GameStatus.jogando) {
+      await startPlaying(context, game);
+    } else {
+      await _library!.setStatus(game.id, status);
     }
-    await _library!.setStatus(game.id, status);
   }
 
   Future<void> _edit(Game game) async {
