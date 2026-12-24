@@ -286,9 +286,13 @@ class _PickPageState extends State<PickPage> {
           genreSlugs: _suggestionGenres,
           page: _suggestionsPage,
         );
+        final games = await client.withoutDlc([
+          for (final game in page.games)
+            if (!library.contains(rawgId: game.id, name: game.name)) game,
+        ]);
         if (!mounted || request != _suggestionsRequest) return;
         setState(() {
-          _addSuggestions(page.games, recommender);
+          _addSuggestions(games, recommender);
           _suggestionsPage++;
           _suggestionsExhausted = !page.hasMore;
         });

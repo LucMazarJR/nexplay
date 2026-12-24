@@ -10,7 +10,7 @@ import 'package:nexplay/features/pick/recommender.dart';
 const _enough = 9;
 
 /// Lista de jogos do RAWG carregada aos poucos, uma página por vez. Só traz o
-/// que ainda não está na biblioteca.
+/// que ainda não está na biblioteca, sem DLCs.
 ///
 /// Guarda o que já veio, então a fileira da aba Descobrir e a grade do "Ver
 /// tudo" usam o mesmo objeto sem repetir requisições.
@@ -61,9 +61,11 @@ class CatalogFeed extends ChangeNotifier {
         );
         _nextPage++;
         hasMore = page.hasMore;
-        final fresh = page.games
-            .where((game) => known.add(game.id) && !_isOwned(game))
-            .toList();
+        final fresh = await _client.withoutDlc(
+          page.games
+              .where((game) => known.add(game.id) && !_isOwned(game))
+              .toList(),
+        );
         games = [...games, ..._ranked(fresh)];
         if (games.length - before >= _enough) break;
       }

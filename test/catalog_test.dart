@@ -546,6 +546,49 @@ void main() {
       expect(calls.last.queryParameters['page'], '2');
     });
 
+    test('esconde DLC e só abre a ficha de quem tem cara de uma', () async {
+      final sheets = {
+        1: {'description_raw': 'This DLC follows the ending of the game.'},
+        2: {'description_raw': 'Uma aventura nova.', 'parents_count': 1},
+        3: {'description_raw': 'A história continua.', 'parents_count': 0},
+        4: null,
+      };
+      final opened = <int>[];
+      final client = RawgClient(
+        apiKey: 'teste',
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/games') {
+            return jsonResponse({
+              'results': [
+                rawgGame(1, 'The Alters: Last Variable'),
+                rawgGame(2, 'Skyrim - Dawnguard'),
+                rawgGame(3, 'Life is Strange: Reunion'),
+                rawgGame(4, 'Sem resposta: Ficha fora do ar'),
+                rawgGame(5, 'Zelda: Link (2019)'),
+                rawgGame(6, 'Hades II'),
+                {...rawgGame(7, 'God of War: Ragnarök'), 'playtime': 20},
+              ],
+            });
+          }
+          final id = int.parse(request.url.pathSegments.last);
+          opened.add(id);
+          final sheet = sheets[id];
+          return sheet == null
+              ? jsonResponse({}, status: 500)
+              : jsonResponse(sheet);
+        }),
+      );
+      final feed = CatalogFeed(
+        client,
+        LibraryController(MemoryGameStore()),
+        const CatalogFilters(),
+      );
+      await feed.loadMore();
+      expect(feed.games.map((g) => g.id), [3, 4, 5, 6, 7]);
+      expect(opened, unorderedEquals([1, 2, 3, 4]));
+      expect(feed.error, isNull);
+    });
+
     test('para de pedir quando só vêm jogos sem capa', () async {
       final calls = <Uri>[];
       final feed = CatalogFeed(

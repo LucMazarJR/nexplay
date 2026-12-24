@@ -133,11 +133,7 @@ class RawgClient {
 
   /// Completa o jogo com descrição e desenvolvedora.
   Future<CatalogGame> details(CatalogGame game) async {
-    final json = await _get(
-      '/api/games/${game.id}',
-      const {},
-      keep: _keepDetails,
-    );
+    final json = await _details(game);
     final developers = (json['developers'] as List?) ?? const [];
     final developer = developers.isEmpty
         ? null
@@ -149,6 +145,45 @@ class RawgClient {
           : description,
       developer: developer,
     );
+  }
+
+  Future<Map<String, dynamic>> _details(CatalogGame game) =>
+      _get('/api/games/${game.id}', const {}, keep: _keepDetails);
+
+  // "Jogo: Complemento" ou "Jogo - Complemento", sem horas de jogo no RAWG.
+  static final _dlcName = RegExp(r'(: | [-–|] )');
+  static final _remakeName = RegExp(r'remake|remaster|\(\d{4}\)');
+  static final _dlcText = RegExp(r'\b(dlc|expansion|add-?on|season pass)\b');
+
+  /// Tira da lista as DLCs e expansões.
+  ///
+  /// A lista do RAWG não diz o que é DLC, e o filtro dele (exclude_additions)
+  /// some também com remakes e edições completas. Por isso, só quem tem cara
+  /// de DLC pelo nome gasta mais um pedido, para olhar a ficha do jogo.
+  Future<List<CatalogGame>> withoutDlc(List<CatalogGame> games) async {
+    final dlc = await Future.wait(games.map(_isDlc));
+    return [
+      for (final (i, game) in games.indexed)
+        if (!dlc[i]) game,
+    ];
+  }
+
+  Future<bool> _isDlc(CatalogGame game) async {
+    final suspect =
+        (game.playtime ?? 0) == 0 &&
+        _dlcName.hasMatch(game.name) &&
+        !_remakeName.hasMatch(game.name.toLowerCase());
+    if (!suspect) return false;
+    try {
+      final json = await _details(game);
+      final text = (json['description_raw'] as String? ?? '').toLowerCase();
+      // parents_count: de quantos jogos ele é complemento.
+      return (json['parents_count'] as num? ?? 0) > 0 ||
+          _dlcText.hasMatch(text);
+    } on RawgException {
+      // Na dúvida, mostra.
+      return false;
+    }
   }
 
   void dispose() => _httpOverride?.close();

@@ -8,7 +8,7 @@ App Flutter para organizar a sua biblioteca de jogos: o que você tem, o que est
 - **Detalhe do jogo**: trocar o status, dar nota de 1 a 5 quando finalizar, ver tags e descrição e escrever anotações.
 - **Adicionar jogo**: buscando online (capa, gênero, plataformas e descrição vêm do RAWG) ou preenchendo à mão, com capa da galeria.
 - **Escolher**: cards para arrastar e decidir o que jogar. Arrastar para a direita põe o jogo em Próximos. A ordem aprende com as notas e com cada gesto, e evita repetir o clima do último jogo. Dá para voltar o último card.
-- **Descobrir**: jogos que ainda não estão na biblioteca: recomendados, em alta, lançamentos e por gênero.
+- **Descobrir**: jogos que ainda não estão na biblioteca: recomendados, em alta, lançamentos e por gênero. DLCs e expansões não aparecem.
 - **Lista** (menu lateral): a biblioteca em linhas, das maiores notas para as menores, com os mesmos filtros.
 - **Franquias** (menu lateral): os jogos de cada série juntos. Dá para pôr, tirar, trocar o nome e criar outras.
 - **Ainda não lançaram** (menu lateral): os jogos que ainda vão sair, por data. Eles só entram no Escolher no dia do lançamento.

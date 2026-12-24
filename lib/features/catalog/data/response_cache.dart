@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 /// Fica na pasta de cache do app, que o Android esvazia quando falta espaço.
 /// Qualquer erro de leitura ou gravação só faz o pedido ir à internet de novo.
 class ResponseCache {
-  ResponseCache(this._folder, {this.maxFiles = 150});
+  ResponseCache(this._folder, {this.maxFiles = 300});
 
   final Directory _folder;
 
