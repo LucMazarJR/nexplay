@@ -131,6 +131,9 @@ class _PickPageState extends State<PickPage> {
   /// voltam depois de todos os outros.
   final List<String> _seen = [];
 
+  /// Os que chegaram à frente pelo sorteio, para o registro dos gestos.
+  final Set<String> _drawn = {};
+
   /// O recomendador que montou a ordem atual da fila.
   Recommender _recommender = Recommender(library: const []);
 
@@ -185,6 +188,8 @@ class _PickPageState extends State<PickPage> {
     final visible = [
       for (final id in _queue.take(_visibleCards)) ?games.remove(id),
     ];
+    // Os outros voltam para o lugar da nota deles.
+    _drawn.retainAll(visible.map((game) => game.id));
 
     _recommender = Recommender(
       library: library.games,
@@ -410,6 +415,7 @@ class _PickPageState extends State<PickPage> {
     final id = _queue[1 + Random().nextInt(_queue.length - 1)];
     setState(() {
       _comingFrom = null;
+      _drawn.add(id);
       _bringToFront(id);
     });
   }
@@ -458,6 +464,7 @@ class _PickPageState extends State<PickPage> {
       _swipes++;
       _comingFrom = swipe.liked ? 1 : -1;
       if (game != null) {
+        if (swipe.signal.drawn) _drawn.add(game.id);
         _bringToFront(game.id);
       } else {
         _dismissed.remove(swipe.item.catalog!.id);
@@ -481,6 +488,13 @@ class _PickPageState extends State<PickPage> {
       rawgId: item.catalog?.id ?? game?.rawgId,
       genre: item.genre,
       tags: item.tags,
+      group: game == null ? null : DeckGroup.of(game)?.name,
+      score: _recommender.scoreOf(
+        game == null
+            ? GameTraits.ofCatalog(item.catalog!)
+            : GameTraits.ofGame(game),
+      ),
+      drawn: _drawn.remove(game?.id),
     );
     unawaited(library.recordSignal(signal));
     _history.add(_Swipe(item, _mode, signal, addedId: added?.id));

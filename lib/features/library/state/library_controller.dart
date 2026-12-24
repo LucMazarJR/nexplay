@@ -87,9 +87,26 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> update(Game game) async {
-    final updated = _afterStatusChange(byId(game.id)?.status, game);
+    final before = byId(game.id)?.status;
+    final updated = _afterStatusChange(before, game);
     _games = [for (final g in _games) g.id == game.id ? updated : g];
     await _persist();
+    if (updated.status == GameStatus.jogando && updated.status != before) {
+      await _markPlayed(updated);
+    }
+  }
+
+  /// Anota, no gesto que curtiu [game], que ele começou a ser jogado.
+  Future<void> _markPlayed(Game game) async {
+    final index = _signals.lastIndexWhere(
+      (s) =>
+          s.liked &&
+          (s.gameId == game.id ||
+              (s.rawgId != null && s.rawgId == game.rawgId)),
+    );
+    if (index == -1 || _signals[index].playedAt != null) return;
+    _signals = [..._signals]..[index] = _signals[index].played(DateTime.now());
+    await _store.saveSignals(_signals);
   }
 
   /// O que muda junto com o status, venha a mudança do detalhe, do formulário
@@ -197,9 +214,9 @@ class LibraryController extends ChangeNotifier {
 
   Future<void> recordSignal(SwipeSignal signal) async {
     _signals = [..._signals, signal];
-    // Guarda só os últimos 500 gestos para não crescer sem limite.
-    if (_signals.length > 500) {
-      _signals = _signals.sublist(_signals.length - 500);
+    // Guarda só os últimos 1000 gestos para não crescer sem limite.
+    if (_signals.length > 1000) {
+      _signals = _signals.sublist(_signals.length - 1000);
     }
     await _store.saveSignals(_signals);
   }

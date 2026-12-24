@@ -289,7 +289,8 @@ class Game {
       DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 }
 
-/// Registro de um gesto no Escolher. O recomendador aprende com eles.
+/// Registro de um gesto no Escolher. O recomendador aprende com eles, e a nota
+/// do momento serve para conferir depois se ele acerta. Vai junto no backup.
 @immutable
 class SwipeSignal {
   const SwipeSignal({
@@ -301,6 +302,10 @@ class SwipeSignal {
     this.rawgId,
     this.genre,
     this.tags = const [],
+    this.group,
+    this.score = const {},
+    this.drawn = false,
+    this.playedAt,
   });
 
   final String gameName;
@@ -316,6 +321,36 @@ class SwipeSignal {
   final String? genre;
   final List<String> tags;
 
+  /// De que parte do baralho veio: "novos", "continuar" ou "semFim". Nulo para
+  /// os do RAWG.
+  final String? group;
+
+  /// As partes da nota que o jogo tinha antes do gesto. Vazio nos gestos
+  /// antigos, de quando isso não era guardado.
+  final Map<String, double> score;
+
+  /// Veio do botão de sortear, sem depender da nota. Comparar estes com os
+  /// outros mostra se a ordem ajuda.
+  final bool drawn;
+
+  /// Quando o jogo curtido começou a ser jogado.
+  final DateTime? playedAt;
+
+  SwipeSignal played(DateTime when) => SwipeSignal(
+    gameName: gameName,
+    liked: liked,
+    source: source,
+    at: at,
+    gameId: gameId,
+    rawgId: rawgId,
+    genre: genre,
+    tags: tags,
+    group: group,
+    score: score,
+    drawn: drawn,
+    playedAt: when,
+  );
+
   Map<String, dynamic> toJson() => {
     'gameName': gameName,
     'liked': liked,
@@ -325,6 +360,14 @@ class SwipeSignal {
     'rawgId': rawgId,
     'genre': genre,
     'tags': tags,
+    'group': group,
+    // Quatro casas bastam e deixam o registro menor.
+    'score': {
+      for (final MapEntry(:key, :value) in score.entries)
+        key: (value * 10000).round() / 10000,
+    },
+    'drawn': drawn,
+    'playedAt': playedAt?.toIso8601String(),
   };
 
   factory SwipeSignal.fromJson(Map<String, dynamic> json) => SwipeSignal(
@@ -336,5 +379,13 @@ class SwipeSignal {
     rawgId: (json['rawgId'] as num?)?.toInt(),
     genre: json['genre'] as String?,
     tags: Game._stringList(json['tags']),
+    group: json['group'] as String?,
+    score: {
+      if (json['score'] case final Map<String, dynamic> score)
+        for (final MapEntry(:key, :value) in score.entries)
+          if (value is num) key: value.toDouble(),
+    },
+    drawn: json['drawn'] as bool? ?? false,
+    playedAt: DateTime.tryParse(json['playedAt'] as String? ?? ''),
   );
 }

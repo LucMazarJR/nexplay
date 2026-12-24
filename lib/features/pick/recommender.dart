@@ -370,23 +370,27 @@ class Recommender {
     return [for (final (turn: _, :candidate) in turns) candidate];
   }
 
-  _Candidate<T> _scored<T>(T item, GameTraits traits, double luck) {
+  _Candidate<T> _scored<T>(T item, GameTraits traits, double luck) => (
+    item: item,
+    genre: traits.genre,
+    luck: luck,
+    score: scoreOf(traits).values.fold(0.1 * luck, (sum, part) => sum + part),
+  );
+
+  /// As partes da nota de [traits], já com o peso de cada uma. Só falta a sorte
+  /// do dia. Ficam guardadas em cada gesto ([SwipeSignal.score]).
+  Map<String, double> scoreOf(GameTraits traits) {
     final skipped = max(
       _recentSkips[traits.id] ?? 0,
       _recentSkips[traits.rawgId] ?? 0,
     );
     final vector = _vectorOf(traits);
-    return (
-      item: item,
-      genre: traits.genre,
-      luck: luck,
-      score:
-          _similarity(vector, _profile) +
-          0.5 * _similarity(vector, _mood) +
-          0.1 * luck -
-          0.5 * skipped -
-          0.4 * _sameVibe(traits),
-    );
+    return {
+      'taste': _similarity(vector, _profile),
+      'mood': 0.5 * _similarity(vector, _mood),
+      'skipped': -0.5 * skipped,
+      'repeated': -0.4 * _sameVibe(traits),
+    };
   }
 
   /// De 0 a 1: o quanto [traits] repete o clima do que foi jogado há pouco.

@@ -582,6 +582,109 @@ void main() {
     });
   });
 
+  group('registro dos gestos', () {
+    testWidgets('guarda a nota do momento e o grupo', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [
+          testGame(
+            'Hades',
+            genre: 'RPG',
+            status: GameStatus.finalizado,
+            rating: 5,
+          ),
+          testGame('Tunic', genre: 'RPG'),
+          testGame('Fifa', genre: 'Esportes'),
+        ],
+      );
+      await openPick(tester);
+      await skip(tester);
+      await skip(tester);
+
+      final byName = {for (final s in library.signals) s.gameName: s};
+      expect(byName.keys, {'Tunic', 'Fifa'});
+      expect(byName['Tunic']!.group, 'novos');
+      expect(byName['Tunic']!.drawn, isFalse);
+      expect(byName['Tunic']!.score.keys, {
+        'taste',
+        'mood',
+        'skipped',
+        'repeated',
+      });
+      // A nota é de antes do gesto: o pulo do próprio jogo não entra.
+      expect(byName['Tunic']!.score['skipped'], 0);
+      expect(
+        byName['Tunic']!.score['taste'],
+        greaterThan(byName['Fifa']!.score['taste']!),
+      );
+    });
+
+    testWidgets('marca o que veio do sorteio, também depois de voltar', (
+      tester,
+    ) async {
+      final library = await pumpApp(
+        tester,
+        games: [for (var i = 0; i < 8; i++) testGame('$i jogo')],
+      );
+      await openPick(tester);
+      await tester.tap(find.byTooltip('Sortear um jogo'));
+      await tester.pumpAndSettle();
+      await skip(tester);
+      expect(library.signals.single.drawn, isTrue);
+
+      await goBack(tester);
+      await like(tester);
+      expect(library.signals.single.drawn, isTrue);
+
+      await skip(tester);
+      expect(library.signals.last.drawn, isFalse);
+    });
+
+    testWidgets('anota quando o curtido começa a ser jogado', (tester) async {
+      final library = await pumpApp(
+        tester,
+        games: [for (var i = 0; i < 4; i++) testGame('$i jogo')],
+      );
+      await openPick(tester);
+      await like(tester);
+      await like(tester);
+      final chosen = library.upNext.first;
+      expect(library.signals.map((s) => s.playedAt), [null, null]);
+
+      await library.setStatus(chosen.id, GameStatus.jogando);
+      expect(library.signals.first.gameId, chosen.id);
+      expect(library.signals.first.playedAt, isNotNull);
+      expect(library.signals.last.playedAt, isNull);
+    });
+
+    test('vai e volta do backup, com ou sem a nota', () {
+      final signal = SwipeSignal(
+        gameName: 'Tunic',
+        liked: true,
+        source: 'fila',
+        at: DateTime(2026, 12, 24),
+        group: 'novos',
+        score: const {'taste': 0.123456, 'skipped': -0.0},
+        drawn: true,
+        playedAt: DateTime(2026, 12, 25),
+      );
+      final json =
+          jsonDecode(jsonEncode(signal.toJson())) as Map<String, dynamic>;
+      final copy = SwipeSignal.fromJson(json);
+      expect(copy.score, {'taste': 0.1235, 'skipped': 0});
+      expect((copy.group, copy.drawn), ('novos', true));
+      expect(copy.playedAt, DateTime(2026, 12, 25));
+
+      // Como eram guardados antes.
+      for (final key in ['group', 'score', 'drawn', 'playedAt']) {
+        json.remove(key);
+      }
+      final old = SwipeSignal.fromJson(json);
+      expect(old.score, isEmpty);
+      expect((old.group, old.drawn, old.playedAt), (null, false, null));
+    });
+  });
+
   group('voltar', () {
     testWidgets('desfaz os gestos, do último para o primeiro', (tester) async {
       final library = await pumpApp(
