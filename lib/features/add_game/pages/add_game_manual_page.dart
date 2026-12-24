@@ -235,6 +235,8 @@ class _AddGameManualPageState extends State<AddGameManualPage> {
       description: source?.description,
       developer: source?.developer,
       releaseYear: source?.releaseYear,
+      releaseDate: source?.releaseDate,
+      comingSoon: source?.comingSoon ?? false,
       coverUrl: _coverPath != null ? null : _coverUrl,
       coverPath: _coverPath,
       rawgId: source?.rawgId,

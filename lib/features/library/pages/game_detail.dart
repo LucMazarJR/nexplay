@@ -261,7 +261,7 @@ class _GameDetailPageState extends State<GameDetailPage> {
             onChanged: (value) => library.setEndless(game.id, value),
           ),
         ],
-        if (game.isPlayable)
+        if (game.isPlayable || game.upNextAt != null)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -310,6 +310,15 @@ class _GameDetailPageState extends State<GameDetailPage> {
           game.displayPlatform ?? game.platforms.join(', '),
         ),
         _InfoRow('Gênero', game.genre ?? ''),
+        if (game.isUpcoming())
+          _InfoRow(
+            'Lançamento',
+            formatRelease(game.releaseDate),
+            action: TextButton(
+              onPressed: () => library.markReleased(game.id),
+              child: const Text('Já saiu'),
+            ),
+          ),
         _InfoRow(
           'Onde',
           game.stores.isEmpty ? 'Ainda não tenho' : game.stores.join(', '),

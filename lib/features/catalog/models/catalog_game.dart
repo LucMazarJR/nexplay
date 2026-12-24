@@ -8,6 +8,8 @@ class CatalogGame {
     required this.id,
     required this.name,
     this.year,
+    this.releaseDate,
+    this.comingSoon = false,
     this.genre,
     this.genreSlugs = const [],
     this.platforms = const [],
@@ -22,6 +24,10 @@ class CatalogGame {
   final int id;
   final String name;
   final int? year;
+  final DateTime? releaseDate;
+
+  /// Anunciado, mas ainda sem data.
+  final bool comingSoon;
 
   /// Gênero principal em português.
   final String? genre;
@@ -50,6 +56,8 @@ class CatalogGame {
       id: id,
       name: name,
       year: year,
+      releaseDate: releaseDate,
+      comingSoon: comingSoon,
       genre: genre,
       genreSlugs: genreSlugs,
       platforms: platforms,
@@ -76,6 +84,8 @@ class CatalogGame {
       description: description,
       developer: developer,
       releaseYear: year,
+      releaseDate: releaseDate,
+      comingSoon: comingSoon,
       coverUrl: imageUrl,
       rawgId: id,
       playtimeHours: (playtime ?? 0) > 0 ? playtime : null,

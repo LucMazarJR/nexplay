@@ -20,6 +20,14 @@ String formatShortDate(DateTime date, {DateTime? now}) {
   return date.year == today.year ? base : '$base ${date.year}';
 }
 
+/// "18 fev. 2027", "Em 2027" ou "Ainda sem data", para o que não saiu.
+String formatRelease(DateTime? date) {
+  if (date == null) return 'Ainda sem data';
+  // O RAWG põe o último dia do ano quando só o ano foi anunciado.
+  final onlyYear = date.month == 12 && date.day == 31;
+  return onlyYear ? 'Em ${date.year}' : formatShortDate(date);
+}
+
 /// "há 3 semanas", "há 2 meses"... usado no Escolher.
 String formatTimeAgo(DateTime date, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(date);

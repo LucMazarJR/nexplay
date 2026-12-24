@@ -91,7 +91,7 @@ class PickFilter {
   ];
 
   bool matches(Game game, {DateTime? now}) {
-    if (!_matchesExceptDate(game)) return false;
+    if (game.isUpcoming(now: now) || !_matchesExceptDate(game)) return false;
     final days = game.daysSincePlayed(now: now);
     // Sem registro não dá para afirmar há quanto tempo a pessoa parou, então o
     // jogo só aparece em "Qualquer".

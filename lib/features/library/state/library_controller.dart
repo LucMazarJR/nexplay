@@ -115,6 +115,16 @@ class LibraryController extends ChangeNotifier {
     await update(game.copyWith(lastPlayedAt: DateTime.now()));
   }
 
+  /// O jogo saiu: ele passa a aparecer no Escolher.
+  Future<void> markReleased(String id) async {
+    final game = byId(id);
+    if (game == null) return;
+    final now = DateTime.now();
+    await update(
+      game.copyWith(releaseDate: now, releaseYear: now.year, comingSoon: false),
+    );
+  }
+
   Future<void> setEndless(String id, bool endless) async {
     final game = byId(id);
     if (game == null || game.endless == endless) return;

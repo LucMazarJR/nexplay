@@ -79,6 +79,8 @@ Game _withRawgData(Game game, Game rawg) => Game(
   description: game.description ?? rawg.description,
   developer: game.developer ?? rawg.developer,
   releaseYear: game.releaseYear ?? rawg.releaseYear,
+  releaseDate: rawg.releaseDate,
+  comingSoon: rawg.comingSoon,
   coverUrl: game.coverUrl ?? rawg.coverUrl,
   coverPath: game.coverPath,
   rawgId: rawg.rawgId,

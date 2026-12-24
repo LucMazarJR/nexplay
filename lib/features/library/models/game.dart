@@ -46,6 +46,8 @@ class Game {
     this.description,
     this.developer,
     this.releaseYear,
+    this.releaseDate,
+    this.comingSoon = false,
     this.coverUrl,
     this.coverPath,
     this.rawgId,
@@ -81,6 +83,12 @@ class Game {
   final String? description;
   final String? developer;
   final int? releaseYear;
+
+  /// Dia do lançamento. Nulo quando não se sabe.
+  final DateTime? releaseDate;
+
+  /// Anunciado, mas ainda sem data para sair.
+  final bool comingSoon;
 
   /// Capa vinda da internet (RAWG).
   final String? coverUrl;
@@ -125,9 +133,15 @@ class Game {
   String get statusLabel =>
       status == GameStatus.finalizado && endless ? 'Sem fim' : status.label;
 
+  /// Ainda não saiu, então não dá para jogar. Quem já começou, no acesso
+  /// antecipado, não conta.
+  bool isUpcoming({DateTime? now}) =>
+      status == GameStatus.novo &&
+      (comingSoon || (releaseDate?.isAfter(now ?? DateTime.now()) ?? false));
+
   /// Entra no Escolher: nunca jogado, para continuar ou sem fim.
   bool get isPlayable =>
-      status == GameStatus.novo ||
+      (status == GameStatus.novo && !isUpcoming()) ||
       status == GameStatus.continuar ||
       (status == GameStatus.finalizado && endless);
 
@@ -165,6 +179,8 @@ class Game {
     String? description,
     String? developer,
     int? releaseYear,
+    DateTime? releaseDate,
+    bool? comingSoon,
     String? coverUrl,
     String? coverPath,
     int? playtimeHours,
@@ -190,6 +206,8 @@ class Game {
       description: description ?? this.description,
       developer: developer ?? this.developer,
       releaseYear: releaseYear ?? this.releaseYear,
+      releaseDate: releaseDate ?? this.releaseDate,
+      comingSoon: comingSoon ?? this.comingSoon,
       coverUrl: coverUrl ?? this.coverUrl,
       coverPath: coverPath ?? this.coverPath,
       rawgId: rawgId,
@@ -217,6 +235,8 @@ class Game {
     'description': description,
     'developer': developer,
     'releaseYear': releaseYear,
+    'releaseDate': releaseDate?.toIso8601String(),
+    'comingSoon': comingSoon,
     'coverUrl': coverUrl,
     'coverPath': coverPath,
     'rawgId': rawgId,
@@ -245,6 +265,8 @@ class Game {
       description: json['description'] as String?,
       developer: json['developer'] as String?,
       releaseYear: (json['releaseYear'] as num?)?.toInt(),
+      releaseDate: DateTime.tryParse(json['releaseDate'] as String? ?? ''),
+      comingSoon: json['comingSoon'] as bool? ?? false,
       coverUrl: json['coverUrl'] as String?,
       coverPath: json['coverPath'] as String?,
       rawgId: (json['rawgId'] as num?)?.toInt(),

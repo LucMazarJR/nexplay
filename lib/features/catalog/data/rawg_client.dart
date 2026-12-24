@@ -270,15 +270,14 @@ class RawgClient {
       if (genreSlugs.contains('indie')) 'Indie',
     }.take(8).toList();
 
-    final released = json['released'] as String?;
-    final year = released != null && released.length >= 4
-        ? int.tryParse(released.substring(0, 4))
-        : null;
+    final released = DateTime.tryParse(json['released'] as String? ?? '');
 
     return CatalogGame(
       id: (json['id'] as num).toInt(),
       name: (json['name'] as String?)?.trim() ?? 'Sem nome',
-      year: year,
+      year: released?.year,
+      releaseDate: released,
+      comingSoon: released == null && json['tba'] == true,
       genre: RawgMappings.genres[mainGenreSlug],
       genreSlugs: genreSlugs,
       platforms: RawgMappings.platformFamilies(
