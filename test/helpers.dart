@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/features/catalog/data/rawg_client.dart';
@@ -78,4 +79,19 @@ Future<LibraryController> pumpApp(
   );
   await tester.pumpAndSettle();
   return library;
+}
+
+/// A fonte padrão dos testes é bem mais larga que as do app; com as de verdade
+/// dá para saber se o texto cabe.
+Future<void> loadAppFonts() async {
+  for (final (family, files) in [
+    ('DM Sans', ['DMSans-Regular', 'DMSans-SemiBold', 'DMSans-Bold']),
+    ('Bricolage Grotesque', ['BricolageGrotesque-Bold']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load('assets/fonts/$file.ttf'));
+    }
+    await loader.load();
+  }
 }

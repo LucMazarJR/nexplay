@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/app_colors.dart';
 import 'package:nexplay/core/formatters.dart';
@@ -29,6 +30,14 @@ class GameLibrary extends StatefulWidget {
 
 class _GameLibraryState extends State<GameLibrary> {
   final _searchController = TextEditingController();
+  final _scroll = ScrollController();
+
+  // A lista tem duas partes na ordem das notas: com nota e sem nota.
+  final _mainGrid = GlobalKey();
+  final _unratedGrid = GlobalKey();
+
+  /// Os jogos em cada parte, na ordem da tela.
+  Map<GlobalKey, List<Game>> _shown = const {};
 
   /// Tirar os acentos de centenas de jogos a cada letra digitada é lento, então
   /// guardamos o texto pronto. Ele some junto com o jogo: ao editar, o jogo é
@@ -73,6 +82,7 @@ class _GameLibraryState extends State<GameLibrary> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -158,11 +168,62 @@ class _GameLibraryState extends State<GameLibrary> {
   }
 
   /// Abre o jogo. Arrastando para o lado, vêm os outros de [games].
-  void _openGame(Game game, List<Game> games) {
-    final ids = [for (final game in games) game.id];
-    Navigator.of(context).push(
+  Future<void> _openGame(Game game, List<Game> games) async {
+    var last = game.id;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => GamePager(gameIds: ids, initialId: game.id),
+        builder: (_) => GamePager(
+          gameIds: [for (final game in games) game.id],
+          initialId: game.id,
+          onChanged: (id) => last = id,
+        ),
+      ),
+    );
+    // Sem arrastar para o lado, a lista já está no lugar certo.
+    if (last == game.id) return;
+    // Depois do frame, com a lista já refeita pelo que mudou lá dentro.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _follow(last, games);
+    });
+  }
+
+  /// Deixa a lista onde a pessoa parou. [opened] é a ordem de quando ela abriu
+  /// o primeiro jogo.
+  ///
+  /// Se o último jogo foi excluído ou mudou, ele pode ter saído da aba ou ido
+  /// para o topo. Aí vale o vizinho mais perto que continua igual.
+  void _follow(String lastId, List<Game> opened) {
+    final at = opened.indexWhere((game) => game.id == lastId);
+    final nearest = [...opened.skip(at), ...opened.take(at).toList().reversed];
+    for (final game in nearest) {
+      for (final MapEntry(key: grid, value: games) in _shown.entries) {
+        final index = games.indexOf(game);
+        if (index < 0) continue;
+        _reveal(grid, index);
+        return;
+      }
+    }
+  }
+
+  /// Rola até o jogo ficar no meio da tela, se ele já não estiver à vista.
+  void _reveal(GlobalKey key, int index) {
+    final grid = key.currentContext?.findRenderObject();
+    if (grid is! RenderSliverGrid) return;
+    final place = grid.gridDelegate
+        .getLayout(grid.constraints)
+        .getGeometryForChildIndex(index);
+    final top = grid.constraints.precedingScrollExtent + place.scrollOffset;
+    final position = _scroll.position;
+    final height =
+        position.viewportDimension - MediaQuery.paddingOf(context).bottom;
+    // Quanto sobra da tela sem contar o próprio jogo.
+    final room = height - place.mainAxisExtent;
+    final offset = top - position.pixels;
+    if (offset >= 0 && offset <= room) return;
+    position.jumpTo(
+      (top - room / 2).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
       ),
     );
   }
@@ -212,6 +273,14 @@ class _GameLibraryState extends State<GameLibrary> {
     final matching = _matchingGames(all, _filter);
     final games = [..._withStatus(matching)];
     _sortGames(games);
+    // Na ordem das notas, os sem nota ficam separados no fim da lista.
+    final rated = widget.asList && _sort == LibrarySort.nota
+        ? games.where((g) => g.hasRating).length
+        : games.length;
+    _shown = {
+      _mainGrid: games.sublist(0, rated),
+      _unratedGrid: games.sublist(rated),
+    };
 
     return Scaffold(
       appBar: widget.asList
@@ -227,6 +296,7 @@ class _GameLibraryState extends State<GameLibrary> {
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          controller: _scroll,
           slivers: [
             SliverToBoxAdapter(child: _buildHeader(all.length, matching)),
             if (all.isEmpty)
@@ -251,11 +321,12 @@ class _GameLibraryState extends State<GameLibrary> {
             else if (games.isEmpty)
               SliverToBoxAdapter(child: _buildNoResults())
             else if (widget.asList)
-              ..._buildList(games)
+              ..._buildList(games, rated)
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
                 sliver: SliverGrid(
+                  key: _mainGrid,
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 140,
                     mainAxisSpacing: 20,
@@ -277,13 +348,10 @@ class _GameLibraryState extends State<GameLibrary> {
     );
   }
 
-  /// As linhas. Na ordem das notas, os sem nota ficam separados no fim.
-  List<Widget> _buildList(List<Game> games) {
-    final rated = _sort == LibrarySort.nota
-        ? games.where((g) => g.hasRating).length
-        : games.length;
+  /// As linhas. As [rated] primeiras têm nota.
+  List<Widget> _buildList(List<Game> games, int rated) {
     return [
-      _buildTiles(games.sublist(0, rated), all: games),
+      _buildTiles(_mainGrid, games),
       if (rated < games.length) ...[
         SliverToBoxAdapter(
           child: Padding(
@@ -303,7 +371,7 @@ class _GameLibraryState extends State<GameLibrary> {
             ),
           ),
         ),
-        _buildTiles(games.sublist(rated), all: games),
+        _buildTiles(_unratedGrid, games),
       ],
       SliverToBoxAdapter(
         child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
@@ -311,22 +379,32 @@ class _GameLibraryState extends State<GameLibrary> {
     ];
   }
 
-  Widget _buildTiles(List<Game> games, {required List<Game> all}) =>
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList.builder(
-          itemCount: games.length,
-          itemBuilder: (_, index) {
-            final game = games[index];
-            return GameTile(
-              game: game,
-              details: [game.genre, game.releaseYear?.toString()],
-              onTap: () => _openGame(game, all),
-              trailing: game.hasRating ? _Rating(game.rating!) : null,
-            );
-          },
+  /// As linhas de uma parte da lista; [all] é a lista inteira.
+  Widget _buildTiles(GlobalKey key, List<Game> all) {
+    final games = _shown[key]!;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      // Uma grade de uma coluna: com a altura fixa, dá para saber onde cada
+      // jogo está sem montar as linhas do caminho.
+      sliver: SliverGrid.builder(
+        key: key,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 1,
+          mainAxisExtent: gameTileHeight(context),
         ),
-      );
+        itemCount: games.length,
+        itemBuilder: (_, index) {
+          final game = games[index];
+          return GameTile(
+            game: game,
+            details: [game.genre, game.releaseYear?.toString()],
+            onTap: () => _openGame(game, all),
+            trailing: game.hasRating ? _Rating(game.rating!) : null,
+          );
+        },
+      ),
+    );
+  }
 
   /// Diz por que a lista está vazia e oferece desfazer.
   Widget _buildNoResults() {

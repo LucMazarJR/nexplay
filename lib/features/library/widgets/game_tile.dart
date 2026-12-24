@@ -1,8 +1,18 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:nexplay/core/themes.dart';
 import 'package:nexplay/core/widgets/common.dart';
 import 'package:nexplay/core/widgets/cover_art.dart';
 import 'package:nexplay/features/library/models/game.dart';
+
+/// Altura da linha: a da capa ou, com a fonte do sistema grande, a do nome em
+/// duas linhas com o status embaixo.
+double gameTileHeight(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final text = scaler.scale(15.5) * 1.2 * 2 + 4 + scaler.scale(14) * 1.5;
+  return max(64, text) + 16;
+}
 
 /// Linha de um jogo nas listas: capa, nome, status e os [details].
 class GameTile extends StatelessWidget {

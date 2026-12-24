@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -50,21 +49,6 @@ RawgClient fakeRawg(
       return onList(request.url.queryParameters);
     }),
   );
-}
-
-/// A fonte padrão dos testes é bem mais larga que as do app; com as de verdade
-/// dá para saber se o texto cabe.
-Future<void> loadAppFonts() async {
-  for (final (family, files) in [
-    ('DM Sans', ['DMSans-Regular', 'DMSans-SemiBold', 'DMSans-Bold']),
-    ('Bricolage Grotesque', ['BricolageGrotesque-Bold']),
-  ]) {
-    final loader = FontLoader(family);
-    for (final file in files) {
-      loader.addFont(rootBundle.load('assets/fonts/$file.ttf'));
-    }
-    await loader.load();
-  }
 }
 
 void main() {
